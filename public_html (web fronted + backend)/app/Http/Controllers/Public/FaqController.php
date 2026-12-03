@@ -41,7 +41,11 @@ class FaqController extends Controller
     }
     public function syarat()
     {
-        return view('public.faq.syarat');
+        return view('public.faq.terms');
+    }
+    public function terms()
+    {
+        return view('public.faq.terms');
     }
     public function policy()
     {

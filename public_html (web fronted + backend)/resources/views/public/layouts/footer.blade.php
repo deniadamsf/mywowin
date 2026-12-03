@@ -32,8 +32,8 @@
                     <h2 class="text-lg font-semibold mb-3">Jelajahi MY Wowin</h2>
                     <ul class="text-sm space-y-2">
                         <li><a href="{{ route('about') }}" class="hover:text-gray-900">Tentang MY Wowin</a></li>
-                        <li><a href="{{ route('faq-syarat') }}" class="hover:text-gray-900">Syarat & Ketentuan</a></li>
-                        <li><a href="{{ route('faq-policy') }}" class="hover:text-gray-900">Kebijakan Privasi</a></li>
+                        <li><a href="{{ route('terms') }}" class="hover:text-gray-900">Syarat &amp; Ketentuan</a></li>
+                        <li><a href="{{ route('privacy.policy') }}" class="hover:text-gray-900">Kebijakan Privasi</a></li>
                         <li><a href="https://wowinfood.co.id/karir/" class="hover:text-gray-900">Karir</a></li>
                     </ul>
                 </div>
