@@ -23,7 +23,22 @@ class Bundling extends Model
         'price',
         'price_before',
         'berat',
+        'is_archived',
     ];
+
+    protected $casts = [
+        'is_archived' => 'boolean',
+    ];
+
+    public function scopeActive($query)
+    {
+        return $query->where('is_archived', false);
+    }
+
+    public function scopeArchived($query)
+    {
+        return $query->where('is_archived', true);
+    }
 
     // Relasi ke tabel Users (satu bundling dimiliki oleh satu user)
     public function user()

@@ -1,6 +1,86 @@
+@php
+    $faqUrl = route('faq');
+    $faqs = [
+        [
+            'q' => 'Apa itu My Wowin dan PT Wowin Purnomo Putera?',
+            'a' => 'PT Wowin Purnomo Putera (WOWIN FOOD) adalah produsen kecap manis, saus sambal, saus tomat, cuka makan, dan bumbu masak yang berlokasi di Trenggalek, Jawa Timur. My Wowin (mywowin.com) adalah platform toko online dan aplikasi resmi yang memudahkan pelanggan berbelanja langsung dari pabrik sekaligus mengumpulkan poin reward.',
+        ],
+        [
+            'q' => 'Apa saja 5 lini merek resmi dari PT Wowin Purnomo Putera?',
+            'a' => 'Lima merek resmi PT Wowin Purnomo Putera adalah Wowin (kecap manis premium dengan Garam Himalaya), Rajaku (kecap manis kuliner ekstra gurih dan cuka makan), Jangkar (kecap manis ekonomis berkualitas untuk pedagang kuliner), Cabe Tani (saus sambal kental gurih pedas), dan Raja Tomat (saus tomat manis-asam segar seimbang).',
+        ],
+        [
+            'q' => 'Apa keunggulan Kecap Manis Wowin dibanding kecap lainnya?',
+            'a' => 'Kecap Manis Wowin diproduksi secara higienis berstandar CPPOB menggunakan ekstraksi kedelai hitam pilihan, gula merah kelapa asli, serta formulasi Garam Himalaya yang menghadirkan cita rasa manis gurih yang seimbang dan tekstur kental alami.',
+        ],
+        [
+            'q' => 'Apakah tersedia kemasan jerigen untuk usaha katering, restoran, dan UMKM?',
+            'a' => 'Ya. Selain kemasan botol cuka 150ml, botol kaca 192g & 380g, botol plastik 500ml & 625ml, dan pouch 600g untuk rumah tangga, tersedia kemasan karton grosir serta jerigen 6,2 kg (6.200 ml) dan 26 kg (26.000 ml) khusus untuk menekan HPP usaha kuliner, katering, dan restoran.',
+        ],
+        [
+            'q' => 'Apakah seluruh produk Wowin, Rajaku, Jangkar, Cabe Tani, dan Raja Tomat sudah berizin BPOM RI dan Halal?',
+            'a' => 'Ya, seluruh varian produk resmi PT Wowin Purnomo Putera telah memiliki izin edar resmi BPOM RI dan sertifikasi Halal sehingga terjamin mutu, higienitas, dan keamanannya.',
+        ],
+        [
+            'q' => 'Bagaimana cara belanja eceran atau grosir di My Wowin?',
+            'a' => 'Anda dapat memilih produk langsung di halaman Katalog Produk mywowin.com atau melalui aplikasi My Wowin, lalu menyelesaikan checkout secara online maupun berkonsultasi dengan tim Customer Service resmi melalui WhatsApp di 0812-10-6600.',
+        ],
+        [
+            'q' => 'Bagaimana cara menginstal aplikasi My Wowin di ponsel?',
+            'a' => 'Pengguna Android dapat mengunduh aplikasi resmi My Wowin langsung melalui Google Play Store (com.wowinfood.mywowin) secara gratis untuk mengakses promo, poin reward, dan pelacakan pesanan.',
+        ],
+        [
+            'q' => 'Apakah pengiriman grosir My Wowin menjangkau seluruh Indonesia?',
+            'a' => 'Ya, My Wowin melayani pengiriman eceran maupun grosir karton dan jerigen ke berbagai wilayah di Indonesia melalui dukungan ekspedisi resmi serta layanan pickup di cabang/pabrik sesuai ketentuan wilayah.',
+        ],
+    ];
+
+    $faqEntities = [];
+    foreach ($faqs as $item) {
+        $faqEntities[] = [
+            '@type' => 'Question',
+            'name' => $item['q'],
+            'acceptedAnswer' => [
+                '@type' => 'Answer',
+                'text' => $item['a'],
+            ],
+        ];
+    }
+
+    $faqSchema = [
+        '@context' => 'https://schema.org',
+        '@graph' => [
+            [
+                '@type' => 'FAQPage',
+                '@id' => $faqUrl . '#faqpage',
+                'url' => $faqUrl,
+                'name' => 'Pertanyaan Umum (FAQ) Produk, Grosir & Aplikasi - My Wowin',
+                'inLanguage' => 'id-ID',
+                'mainEntity' => $faqEntities,
+            ],
+            [
+                '@type' => 'BreadcrumbList',
+                '@id' => $faqUrl . '#breadcrumb',
+                'itemListElement' => [
+                    ['@type' => 'ListItem', 'position' => 1, 'name' => 'Beranda', 'item' => url('/')],
+                    ['@type' => 'ListItem', 'position' => 2, 'name' => 'Pertanyaan Umum', 'item' => $faqUrl],
+                ],
+            ],
+        ],
+    ];
+@endphp
+
 @extends('public.layouts.app')
 
-@section('title', 'WOWINFood | Artikel')
+@section('title', 'Pertanyaan Umum (FAQ) Produk, Grosir & Aplikasi - My Wowin')
+@section('meta_description', 'Jawaban lengkap seputar aplikasi My Wowin, 5 merek resmi PT Wowin Purnomo Putera, Kecap Wowin Garam Himalaya, kemasan jerigen 6,2 kg & 26 kg, BPOM RI, Halal & pengiriman.')
+@section('canonical_url', $faqUrl)
+
+@section('structured_data')
+    <script type="application/ld+json">
+    {!! json_encode($faqSchema, JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE | JSON_HEX_TAG | JSON_PRETTY_PRINT) !!}
+    </script>
+@endsection
 
 @section('head')
 <link rel="icon" href="{{ asset('images/lg-h.png') }}" type="image/png">
@@ -30,32 +110,21 @@
             <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 5l7 7-7 7" />
         </svg>
         <a href="{{ route('faq') }}" class="text-[#16782d] font-semibold flex items-center">
-            {{-- <svg xmlns="http://www.w3.org/2000/svg" class="h-4 w-4 mr-1" fill="none" viewBox="0 0 24 24" stroke="currentColor">
-                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M3 3h2l.4 2M7 13h10l4-8H5.4M7 13L5.4 5M7 13l-2.293 2.293c-.63.63-.184 1.707.707 1.707H17m0 0a2 2 0 100 4 2 2 0 000-4zm-8 2a2 2 0 11-4 0 2 2 0 014 0z" />
-            </svg> --}}
             Pertanyaan Umum
         </a>
         <svg xmlns="http://www.w3.org/2000/svg" class="h-4 w-4 text-gray-400" fill="none" viewBox="0 0 24 24" stroke="currentColor">
             <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 5l7 7-7 7" />
         </svg>
         <span class="text-[#16782d] font-semibold inline-flex items-center">
-            Aplikasi
+            Produk, Grosir &amp; Aplikasi
         </span>
     </div>
 </div>
 <br>
-<h1 class="text-2xl font-semibold text-black text-center">Aplikasi</h1>
+<h1 class="text-2xl font-semibold text-black text-center">Pertanyaan Umum (FAQ) My Wowin</h1>
 <!-- Accordion FAQ MyWowin -->
-<div class="max-w-3xl mx-auto mt-6">
+<div class="max-w-3xl mx-auto mt-6 px-4">
     <div class="bg-white shadow-lg rounded-xl divide-y divide-gray-200">
-        @php
-            $faqs = [
-                ['q' => 'Apa itu MyWowin?', 'a' => 'MyWowin adalah aplikasi resmi dari WOWIN yang memberikan kemudahan berbelanja dan mendapatkan poin reward.'],
-                ['q' => 'Bagaimana cara install MyWowin?', 'a' => 'Kamu bisa mengunduh MyWowin melalui Play Store untuk Android atau App Store untuk iOS.'],
-                ['q' => 'Kenapa saya tidak bisa install MyWowin di perangkat saya?', 'a' => 'Pastikan perangkatmu kompatibel dengan aplikasi MyWowin dan memiliki versi OS terbaru.'],
-            ];
-        @endphp
-
         @foreach ($faqs as $index => $faq)
             <div x-data="{ open: {{ $index === 0 ? 'true' : 'false' }} }" class="px-6 py-4">
                 <button @click="open = !open" class="w-full text-left flex justify-between items-center focus:outline-none">

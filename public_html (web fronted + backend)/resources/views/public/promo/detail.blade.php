@@ -1,10 +1,147 @@
+@php
+    $bundlingUrl = route('promo.detail', ['id' => $bundling->id_bundling]);
+    $bundlingImage = $bundling->barang_bundling
+        ? (str_starts_with($bundling->barang_bundling, 'http') ? $bundling->barang_bundling : asset('storage/' . $bundling->barang_bundling))
+        : asset('images/lg-h.png');
+    $bundlingDesc = \Illuminate\Support\Str::limit(
+        $bundling->nama_bundling . ' - Paket bundling promo resmi PT Wowin Purnomo Putera dengan harga hemat dan pengiriman gratis di My Wowin.',
+        155,
+        '...'
+    );
+    $priceValidUntil = now()->addYear()->endOfYear()->format('Y-m-d');
+
+    $bundlingSchema = [
+        '@context' => 'https://schema.org',
+        '@graph' => [
+            [
+                '@type' => 'Organization',
+                '@id' => url('/') . '/#organization',
+                'name' => 'PT Wowin Purnomo Putera',
+                'url' => url('/'),
+                'logo' => [
+                    '@type' => 'ImageObject',
+                    '@id' => url('/') . '/#logo',
+                    'url' => asset('images/lg-h.png'),
+                    'caption' => 'PT Wowin Purnomo Putera',
+                ],
+                'telephone' => '+62-812-1630-1220',
+                'address' => [
+                    '@type' => 'PostalAddress',
+                    'streetAddress' => 'Jl. Raya No.Km 07, Duwet, Ngetal, Pogalan',
+                    'addressLocality' => 'Trenggalek',
+                    'addressRegion' => 'Jawa Timur',
+                    'postalCode' => '66371',
+                    'addressCountry' => 'ID',
+                ],
+            ],
+            [
+                '@type' => 'BreadcrumbList',
+                '@id' => $bundlingUrl . '#breadcrumb',
+                'itemListElement' => [
+                    [
+                        '@type' => 'ListItem',
+                        'position' => 1,
+                        'name' => 'Beranda',
+                        'item' => url('/'),
+                    ],
+                    [
+                        '@type' => 'ListItem',
+                        'position' => 2,
+                        'name' => 'Promo',
+                        'item' => route('promo'),
+                    ],
+                    [
+                        '@type' => 'ListItem',
+                        'position' => 3,
+                        'name' => $bundling->nama_bundling,
+                        'item' => $bundlingUrl,
+                    ],
+                ],
+            ],
+            [
+                '@type' => 'Product',
+                '@id' => $bundlingUrl . '#product',
+                'name' => $bundling->nama_bundling,
+                'image' => [$bundlingImage],
+                'description' => $bundlingDesc,
+                'sku' => 'WOWIN-BUNDLING-' . $bundling->id_bundling,
+                'brand' => [
+                    '@type' => 'Brand',
+                    'name' => 'Wowin Food',
+                ],
+                'manufacturer' => [
+                    '@id' => url('/') . '/#organization',
+                ],
+                'offers' => [
+                    '@type' => 'Offer',
+                    'url' => $bundlingUrl,
+                    'priceCurrency' => 'IDR',
+                    'price' => (int) round((float) ($bundling->price ?? 0)),
+                    'priceValidUntil' => $priceValidUntil,
+                    'itemCondition' => 'https://schema.org/NewCondition',
+                    'availability' => !empty($bundling->is_archived)
+                        ? 'https://schema.org/Discontinued'
+                        : 'https://schema.org/InStock',
+                    'seller' => [
+                        '@id' => url('/') . '/#organization',
+                    ],
+                    'shippingDetails' => [
+                        '@type' => 'OfferShippingDetails',
+                        'shippingRate' => [
+                            '@type' => 'MonetaryAmount',
+                            'value' => 0,
+                            'currency' => 'IDR',
+                        ],
+                        'shippingDestination' => [
+                            '@type' => 'DefinedRegion',
+                            'addressCountry' => 'ID',
+                        ],
+                        'deliveryTime' => [
+                            '@type' => 'ShippingDeliveryTime',
+                            'handlingTime' => [
+                                '@type' => 'QuantitativeValue',
+                                'minValue' => 0,
+                                'maxValue' => 1,
+                                'unitCode' => 'DAY',
+                            ],
+                            'transitTime' => [
+                                '@type' => 'QuantitativeValue',
+                                'minValue' => 1,
+                                'maxValue' => 5,
+                                'unitCode' => 'DAY',
+                            ],
+                        ],
+                    ],
+                    'hasMerchantReturnPolicy' => [
+                        '@type' => 'MerchantReturnPolicy',
+                        'applicableCountry' => 'ID',
+                        'returnPolicyCategory' => 'https://schema.org/MerchantReturnFiniteReturnWindow',
+                        'merchantReturnDays' => 7,
+                        'returnMethod' => 'https://schema.org/ReturnByMail',
+                        'returnFees' => 'https://schema.org/FreeReturn',
+                    ],
+                ],
+            ],
+        ],
+    ];
+@endphp
+
 @extends('public.layouts.app')
 
-@section('title', 'WOWINFood - Detail Bundling')
+@section('title', $bundling->nama_bundling . ' - Promo Bundling My Wowin')
+@section('meta_description', $bundlingDesc)
+@section('canonical_url', $bundlingUrl)
+@section('og_type', 'product')
+@section('meta_image', $bundlingImage)
+
+@section('structured_data')
+    <script type="application/ld+json">
+    {!! json_encode($bundlingSchema, JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE | JSON_HEX_TAG | JSON_PRETTY_PRINT) !!}
+    </script>
+@endsection
 
 @section('head')
 <link rel="icon" href="{{ asset('images/lg-h.png') }}" type="image/png">
-<meta name="description" content="WOWINFood">
 <meta name="csrf-token" content="{{ csrf_token() }}">
 <style>
     /* Impor Font Poppins */
@@ -138,30 +275,46 @@
         </div>
 
         <div class="p-5 border border-gray-200 rounded-2xl bg-white shadow-sm w-full lg:max-w-[400px] mx-auto" x-data="{ qty: 1 }">
-            <form action="{{ route('carts.addBundling') }}" method="POST">
-                @csrf
-                <input type="hidden" name="bundling_id" value="{{ $bundling->id_bundling }}">
-                
-                <div class="flex items-center justify-between mb-6">
-                    <p class="text-gray-700 text-sm font-semibold uppercase tracking-wider">Jumlah :</p>
-                    <div class="flex items-center border border-gray-300 rounded-full overflow-hidden shadow-sm bg-gray-50">
-                        <button type="button" @click="qty > 1 ? qty-- : 1" class="bg-white text-gray-800 w-9 h-9 flex items-center justify-center hover:bg-gray-100 transition active:bg-gray-200">
-                            <svg class="h-4 w-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2"><line x1="5" y1="12" x2="19" y2="12" /></svg>
-                        </button>
-                        <input type="number" name="quantity" x-model="qty" class="w-10 text-center bg-transparent border-none focus:ring-0 font-bold text-gray-800 pointer-events-none" readonly>
-                        <button type="button" @click="qty++" class="bg-white text-gray-800 w-9 h-9 flex items-center justify-center hover:bg-gray-100 transition active:bg-gray-200">
-                            <svg class="h-4 w-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2"><line x1="12" y1="5" x2="12" y2="19" /><line x1="5" y1="12" x2="19" y2="12" /></svg>
-                        </button>
-                    </div>
+            @if (session('error'))
+                <div class="mb-4 p-3 rounded-xl bg-red-50 border border-red-200 text-red-700 text-xs font-medium">
+                    {{ session('error') }}
                 </div>
+            @endif
 
-                <button type="submit" class="bg-red-600 hover:bg-red-700 text-white font-bold py-4 rounded-xl w-full shadow-lg shadow-red-100 transition-all active:scale-95 flex items-center justify-center space-x-2">
-                    <svg class="h-5 w-5" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
-                        <path d="M3 3h2l.4 2M7 13h10l4-8H5.4M7 13L5.4 5M7 13l-2.293 2.293c-.63.63-.184 1.707.707 1.707H17m0 0a2 2 0 100 4 2 2 0 000-4zm-8 2a2 2 0 11-4 0 2 2 0 014 0z" />
-                    </svg>
-                    <span>+ Keranjang</span>
-                </button>
-            </form>
+            @if ($bundling->is_archived)
+                <div class="p-4 rounded-xl bg-amber-50 border border-amber-200 text-amber-800 text-sm space-y-2">
+                    <p class="font-bold">Promo Bundling Tidak Tersedia</p>
+                    <p class="text-xs text-amber-700">Promo bundling ini sedang diarsipkan oleh admin dan sementara tidak dapat dipesan.</p>
+                    <a href="{{ route('promo') }}" class="mt-2 inline-flex items-center justify-center w-full py-2.5 px-4 rounded-xl bg-[#16782d] hover:bg-[#135e24] text-white text-xs font-semibold transition">
+                        Lihat Promo Lainnya
+                    </a>
+                </div>
+            @else
+                <form action="{{ route('carts.addBundling') }}" method="POST">
+                    @csrf
+                    <input type="hidden" name="bundling_id" value="{{ $bundling->id_bundling }}">
+                    
+                    <div class="flex items-center justify-between mb-6">
+                        <p class="text-gray-700 text-sm font-semibold uppercase tracking-wider">Jumlah :</p>
+                        <div class="flex items-center border border-gray-300 rounded-full overflow-hidden shadow-sm bg-gray-50">
+                            <button type="button" @click="qty > 1 ? qty-- : 1" class="bg-white text-gray-800 w-9 h-9 flex items-center justify-center hover:bg-gray-100 transition active:bg-gray-200">
+                                <svg class="h-4 w-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2"><line x1="5" y1="12" x2="19" y2="12" /></svg>
+                            </button>
+                            <input type="number" name="quantity" x-model="qty" class="w-10 text-center bg-transparent border-none focus:ring-0 font-bold text-gray-800 pointer-events-none" readonly>
+                            <button type="button" @click="qty++" class="bg-white text-gray-800 w-9 h-9 flex items-center justify-center hover:bg-gray-100 transition active:bg-gray-200">
+                                <svg class="h-4 w-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2"><line x1="12" y1="5" x2="12" y2="19" /><line x1="5" y1="12" x2="19" y2="12" /></svg>
+                            </button>
+                        </div>
+                    </div>
+
+                    <button type="submit" class="bg-red-600 hover:bg-red-700 text-white font-bold py-4 rounded-xl w-full shadow-lg shadow-red-100 transition-all active:scale-95 flex items-center justify-center space-x-2">
+                        <svg class="h-5 w-5" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
+                            <path d="M3 3h2l.4 2M7 13h10l4-8H5.4M7 13L5.4 5M7 13l-2.293 2.293c-.63.63-.184 1.707.707 1.707H17m0 0a2 2 0 100 4 2 2 0 000-4zm-8 2a2 2 0 11-4 0 2 2 0 014 0z" />
+                        </svg>
+                        <span>+ Keranjang</span>
+                    </button>
+                </form>
+            @endif
 
             <div class="mt-6 pt-6 border-t border-gray-100">
                 <h3 class="font-bold text-gray-900 text-xs tracking-wide uppercase mb-3">Pengiriman</h3>
@@ -209,30 +362,32 @@
     </section>
 </div>
 <script>
-    document.getElementById('addBundlingToCart').addEventListener('click', function() {
-    const bundlingId = this.getAttribute('data-bundling-id');
+    const addBundlingBtn = document.getElementById('addBundlingToCart');
+    if (addBundlingBtn) {
+        addBundlingBtn.addEventListener('click', function() {
+            const bundlingId = this.getAttribute('data-bundling-id');
 
-    fetch('/carts/addBundling', {
-        method: 'POST',
-        headers: {
-            'Content-Type': 'application/json',
-            'X-CSRF-TOKEN': document.querySelector('meta[name="csrf-token"]').getAttribute('content')
-        },
-        body: JSON.stringify({ bundling_id: bundlingId })
-    })
-    .then(res => res.json())
-    .then(data => {
-        if(data.success) {
-            alert('Promo bundling berhasil ditambahkan ke keranjang!');
-        } else {
-            alert('Gagal menambahkan bundling ke keranjang.');
-        }
-    })
-    .catch(err => {
-        alert('Terjadi kesalahan.');
-        console.error(err);
-    });
-});
-
+            fetch('/carts/addBundling', {
+                method: 'POST',
+                headers: {
+                    'Content-Type': 'application/json',
+                    'X-CSRF-TOKEN': document.querySelector('meta[name="csrf-token"]').getAttribute('content')
+                },
+                body: JSON.stringify({ bundling_id: bundlingId })
+            })
+            .then(res => res.json())
+            .then(data => {
+                if(data.success) {
+                    alert('Promo bundling berhasil ditambahkan ke keranjang!');
+                } else {
+                    alert('Gagal menambahkan bundling ke keranjang.');
+                }
+            })
+            .catch(err => {
+                alert('Terjadi kesalahan.');
+                console.error(err);
+            });
+        });
+    }
 </script>
 @endsection

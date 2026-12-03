@@ -1,15 +1,23 @@
 User-agent: *
 
-# Blokir area Admin & Dashboard User
+# Blokir area Admin, Superadmin & Dashboard User
 Disallow: /admin/
+Disallow: /superadmin/
 Disallow: /nova/
 Disallow: /dashboard
 Disallow: /account/
-Disallow: /profile/
+Disallow: /profile
+
+# Blokir Transaksi & Keranjang Pribadi Pengguna
+Disallow: /carts
+Disallow: /orders
+Disallow: /trackings
+Disallow: /nota/
 
 # Blokir Auth & Reset Password
 Disallow: /login
 Disallow: /register
+Disallow: /reset-password
 Disallow: /password/
 Disallow: /email/
 
@@ -19,10 +27,154 @@ Disallow: /telescope/
 Disallow: /horizon/
 Disallow: /sanctum/
 
-# Izinkan aset publik (PENTING untuk indeks gambar)
+# Izinkan Halaman Publik, AI Discovery & Aset
+Allow: /llms.txt
+Allow: /llms-full.txt
+Allow: /sitemap.xml
+Allow: /products
+Allow: /artikels
+Allow: /promo
+Allow: /category/
+Allow: /faq
 Allow: /storage/
+Allow: /images/
 Allow: /img/
 Allow: /css/
 Allow: /js/
 
+# Jalur Resmi Bot Pencarian & Asisten AI (GEO / AEO)
+User-agent: OAI-SearchBot
+Allow: /
+Disallow: /admin/
+Disallow: /superadmin/
+Disallow: /api/
+Disallow: /carts
+Disallow: /orders
+Disallow: /profile
+Disallow: /login
+Disallow: /register
+
+User-agent: ChatGPT-User
+Allow: /
+Disallow: /admin/
+Disallow: /superadmin/
+Disallow: /api/
+Disallow: /carts
+Disallow: /orders
+Disallow: /profile
+Disallow: /login
+Disallow: /register
+
+User-agent: GPTBot
+Allow: /
+Disallow: /admin/
+Disallow: /superadmin/
+Disallow: /api/
+Disallow: /carts
+Disallow: /orders
+Disallow: /profile
+Disallow: /login
+Disallow: /register
+
+User-agent: PerplexityBot
+Allow: /
+Disallow: /admin/
+Disallow: /superadmin/
+Disallow: /api/
+Disallow: /carts
+Disallow: /orders
+Disallow: /profile
+Disallow: /login
+Disallow: /register
+
+User-agent: Perplexity-User
+Allow: /
+Disallow: /admin/
+Disallow: /superadmin/
+Disallow: /api/
+Disallow: /carts
+Disallow: /orders
+Disallow: /profile
+Disallow: /login
+Disallow: /register
+
+User-agent: ClaudeBot
+Allow: /
+Disallow: /admin/
+Disallow: /superadmin/
+Disallow: /api/
+Disallow: /carts
+Disallow: /orders
+Disallow: /profile
+Disallow: /login
+Disallow: /register
+
+User-agent: Claude-Web
+Allow: /
+Disallow: /admin/
+Disallow: /superadmin/
+Disallow: /api/
+Disallow: /carts
+Disallow: /orders
+Disallow: /profile
+Disallow: /login
+Disallow: /register
+
+User-agent: anthropic-ai
+Allow: /
+Disallow: /admin/
+Disallow: /superadmin/
+Disallow: /api/
+Disallow: /carts
+Disallow: /orders
+Disallow: /profile
+Disallow: /login
+Disallow: /register
+
+User-agent: Google-Extended
+Allow: /
+Disallow: /admin/
+Disallow: /superadmin/
+Disallow: /api/
+Disallow: /carts
+Disallow: /orders
+Disallow: /profile
+Disallow: /login
+Disallow: /register
+
+User-agent: Googlebot
+Allow: /
+Disallow: /admin/
+Disallow: /superadmin/
+Disallow: /api/
+Disallow: /carts
+Disallow: /orders
+Disallow: /profile
+Disallow: /login
+Disallow: /register
+
+User-agent: Bingbot
+Allow: /
+Disallow: /admin/
+Disallow: /superadmin/
+Disallow: /api/
+Disallow: /carts
+Disallow: /orders
+Disallow: /profile
+Disallow: /login
+Disallow: /register
+
+User-agent: Applebot-Extended
+Allow: /
+Disallow: /admin/
+Disallow: /superadmin/
+Disallow: /api/
+Disallow: /carts
+Disallow: /orders
+Disallow: /profile
+Disallow: /login
+Disallow: /register
+
+# AI / LLM Context Index: https://mywowin.com/llms.txt
+# AI / LLM Full Catalog & Knowledge Base: https://mywowin.com/llms-full.txt
 Sitemap: https://mywowin.com/sitemap.xml

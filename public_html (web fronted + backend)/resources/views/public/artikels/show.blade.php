@@ -101,7 +101,7 @@
                 "name" => "Apakah produk bumbu masak dan kecap Wowin Food berizin edar BPOM dan Halal?",
                 "acceptedAnswer" => [
                     "@type" => "Answer",
-                    "text" => "Seluruh varian produk Wowin, Rajaku, dan Jangkar telah memiliki izin edar resmi BPOM RI dan sertifikasi Halal MUI yang menjamin kebersihan dan keaslian mutu."
+                    "text" => "Seluruh varian produk Wowin, Rajaku, Jangkar, Cabe Tani, dan Raja Tomat telah memiliki izin edar resmi BPOM RI dan sertifikasi Halal yang menjamin kebersihan berstandar CPPOB serta keaslian mutu."
                 ]
             ]
         ];
@@ -115,6 +115,7 @@
                 "@type" => "Organization",
                 "@id" => url('/') . "/#organization",
                 "name" => "PT Wowin Purnomo Putera",
+                "alternateName" => ["WOWIN FOOD", "My Wowin", "Kecap Wowin"],
                 "url" => url('/'),
                 "logo" => [
                     "@type" => "ImageObject",
@@ -123,13 +124,29 @@
                     "caption" => "PT Wowin Purnomo Putera",
                     "inLanguage" => "id-ID"
                 ],
+                "telephone" => "+62-812-1630-1220",
                 "contactPoint" => [
                     [
                         "@type" => "ContactPoint",
                         "contactType" => "customer service",
-                        "telephone" => "+62-812-3456-7890",
+                        "telephone" => "+62-812-1630-1220",
                         "availableLanguage" => ["Indonesian"]
                     ]
+                ],
+                "address" => [
+                    "@type" => "PostalAddress",
+                    "streetAddress" => "Jl. Raya No.Km 07, Duwet, Ngetal, Pogalan",
+                    "addressLocality" => "Trenggalek",
+                    "addressRegion" => "Jawa Timur",
+                    "postalCode" => "66371",
+                    "addressCountry" => "ID"
+                ],
+                "sameAs" => [
+                    "https://wowinfood.co.id",
+                    "https://www.instagram.com/wowinfood",
+                    "https://www.tiktok.com/@wowinfood",
+                    "https://shopee.co.id/wowinfood",
+                    "https://play.google.com/store/apps/details?id=com.wowinfood.mywowin"
                 ]
             ],
             [

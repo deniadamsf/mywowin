@@ -165,7 +165,7 @@ class ArtikelKecapGaramHimalayaSeeder extends Seeder
 
 <h3 id="resep-sambal-cocol-sehat">3. Tips Menyajikan Sambal Cocol Sehat Rendah Natrium</h3>
 
-<p>Untuk melengkapi tempe mendoan atau tahu kukus, buat sambal cocol segar dari irisan cabai rawit merah, bawang merah segar, perasan jeruk nipis, dan siraman Kecap Manis Wowin. Karakter rasa gurih garam Himalaya membuat Anda tidak perlu lagi menambahkan penyedap rasa buatan (MSG) ke dalam sambal.</p>
+<p>Untuk melengkapi tempe mendoan atau tahu kukus, buat sambal cocol segar dari irisan cabai rawit merah, bawang merah segar, perasan jeruk nipis, dan siraman Kecap Manis Wowin. Karakter rasa gurih alami dari garam Himalaya langsung menyatu sempurna dengan kesegaran rempah sambal.</p>
 
 <h2 id="faq-garam-himalaya">Pertanyaan Populer Seputar Kecap Manis Garam Himalaya (FAQ)</h2>
 

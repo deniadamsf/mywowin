@@ -16,6 +16,17 @@ class SuperProductController extends Controller
     public function index(Request $request)
     {
         $query = Product::with('images');
+
+        // Filter status arsip (default: active)
+        $status = $request->input('status', 'active');
+        if ($status === 'archived') {
+            $query->where('is_archived', true);
+        } elseif ($status === 'all') {
+            // Semua produk (aktif & arsip)
+        } else {
+            $query->where('is_archived', false);
+            $status = 'active';
+        }
     
         // Filter pencarian
         if ($request->has('search') && !empty($request->search)) {
@@ -29,11 +40,17 @@ class SuperProductController extends Controller
             } elseif ($request->sort == 'oldest') {
                 $query->orderBy('created_at', 'asc');
             }
+        } else {
+            $query->latest();
         }
     
         $products = $query->paginate(10)->appends($request->all());
+
+        $countActive = Product::where('is_archived', false)->count();
+        $countArchived = Product::where('is_archived', true)->count();
+        $countAll = Product::count();
     
-        return view('superadmin.products.index', compact('products'));
+        return view('superadmin.products.index', compact('products', 'status', 'countActive', 'countArchived', 'countAll'));
     }
     
 
@@ -51,6 +68,7 @@ class SuperProductController extends Controller
         $request->validate([
             'nama_produk' => 'nullable|string|max:255',
             'isi_ml' => 'nullable|integer',
+            'satuan_isi' => 'nullable|string|max:10',
             'berat' => 'nullable|numeric|min:0',
             'harga' => 'nullable|integer',
             'no_bpom' => 'nullable|string|max:255',
@@ -64,6 +82,7 @@ class SuperProductController extends Controller
         $product =Product::create([
             'nama_produk' => $request->input ('nama_produk'),
             'isi_ml' => $request->input ('isi_ml'),
+            'satuan_isi' => $request->input ('satuan_isi', 'ml'),
             'berat' => $request->input ('berat'),
             'harga' => $request->input ('harga'),
             'no_bpom' => $request->input ('no_bpom'),
@@ -109,6 +128,7 @@ class SuperProductController extends Controller
     $product->update([
         'nama_produk' => $request->nama_produk,
         'isi_ml' => $request->isi_ml,
+        'satuan_isi' => $request->input('satuan_isi', 'ml'),
         'berat' => $request->berat,
         'harga' => $request->harga,
         'isi_karton' => $request->isi_karton,
@@ -119,29 +139,39 @@ class SuperProductController extends Controller
     ]);
 
     // 🔁 Ganti gambar lama (jika ada input file untuk id gambar tersebut)
-    if ($request->has('replace_image')) {
-        foreach ($request->replace_image as $id => $file) {
-            if ($file) {
-                $oldImage = ProductImage::find($id);
-                if ($oldImage) {
-                    Storage::disk('public')->delete($oldImage->image_url); // Hapus lama
-                    $newPath = $file->store('product_images', 'public');
+    if ($request->has('replace_image') || $request->hasFile('replace_image')) {
+        $replaceFiles = $request->file('replace_image', []);
+        if (is_array($replaceFiles)) {
+            foreach ($replaceFiles as $imgId => $file) {
+                if ($file && $file->isValid()) {
+                    $oldImage = ProductImage::where('product_id', $product->id_product)->find($imgId);
+                    if ($oldImage) {
+                        if ($oldImage->image_url && Storage::disk('public')->exists($oldImage->image_url)) {
+                            Storage::disk('public')->delete($oldImage->image_url); // Hapus lama
+                        }
+                        $newPath = $file->store('product_images', 'public');
 
-                    $oldImage->update([
-                        'image_url' => $newPath
-                    ]);
+                        $oldImage->update([
+                            'image_url' => $newPath
+                        ]);
+                    }
                 }
             }
         }
     }
 
     // 🗑️ Hapus gambar jika dicentang
-    if ($request->filled('hapus')) {
-        foreach ($request->hapus as $id) {
-            $image = ProductImage::find($id);
-            if ($image) {
-                Storage::disk('public')->delete($image->image_url);
-                $image->delete();
+    if ($request->has('hapus')) {
+        $hapusIds = (array) $request->input('hapus');
+        foreach ($hapusIds as $imgId) {
+            if (!empty($imgId)) {
+                $image = ProductImage::where('product_id', $product->id_product)->find($imgId);
+                if ($image) {
+                    if ($image->image_url && Storage::disk('public')->exists($image->image_url)) {
+                        Storage::disk('public')->delete($image->image_url);
+                    }
+                    $image->delete();
+                }
             }
         }
     }
@@ -149,21 +179,23 @@ class SuperProductController extends Controller
     // ➕ Tambah gambar baru (jika diupload)
     if ($request->hasFile('product_images')) {
         foreach ($request->file('product_images') as $file) {
-            $path = $file->store('product_images', 'public');
+            if ($file && $file->isValid()) {
+                $path = $file->store('product_images', 'public');
 
-            ProductImage::create([
-                'product_id' => $product->id_product,
-                'image_url' => $path,
-                'is_primary' => 0,
-            ]);
-        }
-
-        // Jika tidak ada primary, jadikan salah satu sebagai primary
-        if (!$product->images()->where('is_primary', 1)->exists()) {
-            $firstImage = $product->images()->first();
-            if ($firstImage) {
-                $firstImage->update(['is_primary' => 1]);
+                ProductImage::create([
+                    'product_id' => $product->id_product,
+                    'image_url' => $path,
+                    'is_primary' => 0,
+                ]);
             }
+        }
+    }
+
+    // Pastikan jika ada gambar tersisa / baru, minimal ada 1 gambar yang is_primary = 1
+    if ($product->images()->exists() && !$product->images()->where('is_primary', 1)->exists()) {
+        $firstImage = $product->images()->first();
+        if ($firstImage) {
+            $firstImage->update(['is_primary' => 1]);
         }
     }
     
@@ -189,5 +221,13 @@ public function destroy($id)
     return redirect()->route('superadmin.products.index')->with('success', 'Produk berhasil dihapus!');
 }
 
+public function toggleArchive($id)
+{
+    $product = Product::findOrFail($id);
+    $product->is_archived = !$product->is_archived;
+    $product->save();
 
+    $actionText = $product->is_archived ? 'diarsipkan' : 'dipulihkan (aktif kembali)';
+    return back()->with('success', "Produk '{$product->nama_produk}' berhasil {$actionText}!");
+}
 }

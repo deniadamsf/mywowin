@@ -279,6 +279,19 @@
                             </a>
                         </li>
                         <li>
+                            <a href="{{ route('superadmin.orders.rekap') }}" 
+                               class="flex items-center justify-between px-3 py-2 text-sm rounded-md transition-all duration-200 
+                                      {{ request()->is('superadmin/orders/rekap*') ? 'text-purple-700 bg-purple-50 font-medium' : 'text-gray-600 hover:bg-gray-100' }}">
+                                <span class="flex items-center gap-2">
+                                    <i class="fas fa-file-excel text-xs text-emerald-600"></i>
+                                    <span>Rekap Transaksi</span>
+                                </span>
+                                <span class="px-1.5 py-0.5 text-[10px] font-bold bg-emerald-100 text-emerald-800 rounded">
+                                    Excel
+                                </span>
+                            </a>
+                        </li>
+                        <li>
                             @php
                                 $sidebarPendingTfCount = \App\Models\Order::where('payment_status', 'waiting_confirmation')
                                     ->orWhere(function ($q) {

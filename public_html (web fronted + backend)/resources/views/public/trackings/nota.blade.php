@@ -153,10 +153,36 @@
         </div>
     @endif
 
-        <div class="flex justify-between">
-            <span class="text-gray-600">Biaya Pengiriman</span>
-            <span class="text-gray-800">Rp 0</span>
+        @php
+            $shipGross = (float) ($discountData['shippingCost'] ?? $order->shipping_cost ?? 0);
+            $shipDisc = (float) ($discountData['shippingDiscount'] ?? $order->shipping_discount ?? 0);
+            $shipNet = max(0, $shipGross - $shipDisc);
+            $weightKg = (float) ($order->total_weight_kg ?? 1);
+        @endphp
+
+        <div class="flex justify-between items-center">
+            <div>
+                <span class="text-gray-600">Biaya Pengiriman ({{ $order->shipping_courier ?? 'J&T Express' }})</span>
+                @if($shipGross > 0)
+                    <span class="text-[11px] text-gray-400 block">Estimasi Berat: {{ number_format($weightKg, ($weightKg == floor($weightKg) ? 0 : 1), ',', '.') }} Kg</span>
+                @endif
+            </div>
+            <div class="text-right">
+                @if($shipGross > 0 && $shipNet == 0)
+                    <span class="text-gray-400 line-through text-xs mr-1">Rp {{ number_format($shipGross, 0, ',', '.') }}</span>
+                    <span class="text-green-700 font-bold">GRATIS (Rp 0)</span>
+                @else
+                    <span class="text-gray-800">Rp {{ number_format($shipGross, 0, ',', '.') }}</span>
+                @endif
+            </div>
         </div>
+
+        @if($shipDisc > 0)
+        <div class="flex justify-between items-center text-green-700 font-medium">
+            <span>Diskon Ongkir ({{ $order->voucher_code ?: 'Voucher Gratis Ongkir' }})</span>
+            <span>- Rp {{ number_format($shipDisc, 0, ',', '.') }}</span>
+        </div>
+        @endif
 
         <div class="flex justify-between font-bold pt-3 border-t border-gray-200 text-base md:text-lg">
     <span class="text-gray-800">Total</span>
@@ -211,12 +237,25 @@
         $daftarBarang .= "\n";
     }
 
-    // 3. Susun Detail Potongan (Diskon Membership & Retur)
+    // 3. Susun Detail Potongan & Ongkir
     $potonganLain = "";
     
     // Diskon Membership (Global)
     if(isset($discountData['discountAmount']) && $discountData['discountAmount'] > 0) {
         $potonganLain .= "Diskon Membership (" . $discountData['discountPercent'] . "%): -Rp " . number_format($discountData['discountAmount'], 0, ',', '.') . "\n";
+    }
+
+    // Potongan Poin
+    if(($order->potongan_poin ?? 0) > 0) {
+        $potonganLain .= "Potongan Poin (" . number_format($order->points_used ?? 0) . " Poin): -Rp " . number_format($order->potongan_poin, 0, ',', '.') . "\n";
+    }
+
+    // Ongkos Kirim & Diskon Ongkir
+    if($shipGross > 0) {
+        $potonganLain .= "Biaya Pengiriman (" . ($order->shipping_courier ?? 'J&T Express') . "): Rp " . number_format($shipGross, 0, ',', '.') . "\n";
+    }
+    if($shipDisc > 0) {
+        $potonganLain .= "Diskon Ongkir (" . ($order->voucher_code ?: 'Voucher Gratis Ongkir') . "): -Rp " . number_format($shipDisc, 0, ',', '.') . "\n";
     }
 
     // Potongan Retur
@@ -234,7 +273,7 @@
     $teksWA .= "Detail Barang:\n" . $daftarBarang . "\n";
     
     if ($potonganLain != "") {
-        $teksWA .= "Rincian Potongan:\n" . $potonganLain . "\n";
+        $teksWA .= "Rincian Biaya & Potongan:\n" . $potonganLain . "\n";
     }
 
     $teksWA .= "TOTAL WAJIB BAYAR: Rp " . number_format($order->total - $order->total_potongan_retur, 0, ',', '.') . "\n\n";

@@ -25,4 +25,9 @@ class ProductImage extends Model
         return $this->belongsTo(Product::class, 'product_id', 'id_product');
     }
 
+    // Accessor untuk kompatibilitas $image->id
+    public function getIdAttribute()
+    {
+        return $this->attributes['id_image'] ?? null;
+    }
 }

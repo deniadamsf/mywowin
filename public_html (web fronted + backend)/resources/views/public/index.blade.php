@@ -1,25 +1,117 @@
+@php
+    $homeProducts = $products ?? \App\Models\Product::where('is_archived', false)->latest()->take(6)->get();
+    $homeBundlings = $bundlings ?? \App\Models\Bundling::where('is_archived', false)->latest()->get();
+
+    $homeItemListElements = [];
+    foreach ($homeProducts as $idx => $itemProd) {
+        $homeItemListElements[] = [
+            '@type' => 'ListItem',
+            'position' => $idx + 1,
+            'name' => $itemProd->nama_produk,
+            'url' => route('products.detail', ['id' => $itemProd->id_product]),
+        ];
+    }
+
+    $homeSchemaGraph = [
+        '@context' => 'https://schema.org',
+        '@graph' => [
+            [
+                '@type' => 'Organization',
+                '@id' => url('/') . '/#organization',
+                'name' => 'PT Wowin Purnomo Putera',
+                'alternateName' => ['WOWIN FOOD', 'My Wowin', 'Kecap Wowin'],
+                'url' => url('/'),
+                'logo' => [
+                    '@type' => 'ImageObject',
+                    '@id' => url('/') . '/#logo',
+                    'url' => asset('images/lg-h.png'),
+                    'caption' => 'PT Wowin Purnomo Putera',
+                ],
+                'telephone' => '+62-812-1630-1220',
+                'contactPoint' => [
+                    [
+                        '@type' => 'ContactPoint',
+                        'contactType' => 'customer service',
+                        'telephone' => '+62-812-1630-1220',
+                        'availableLanguage' => ['Indonesian'],
+                    ],
+                ],
+                'address' => [
+                    '@type' => 'PostalAddress',
+                    'streetAddress' => 'Jl. Raya No.Km 07, Duwet, Ngetal, Pogalan',
+                    'addressLocality' => 'Trenggalek',
+                    'addressRegion' => 'Jawa Timur',
+                    'postalCode' => '66371',
+                    'addressCountry' => 'ID',
+                ],
+                'sameAs' => [
+                    'https://wowinfood.co.id',
+                    'https://www.instagram.com/wowinfood',
+                    'https://www.tiktok.com/@wowinfood',
+                    'https://shopee.co.id/wowinfood',
+                    'https://play.google.com/store/apps/details?id=com.wowinfood.mywowin',
+                ],
+                'brand' => [
+                    ['@type' => 'Brand', 'name' => 'Wowin', 'description' => 'Kecap manis premium dengan Garam Himalaya, ekstraksi kedelai hitam pilihan, dan gula merah kelapa asli.'],
+                    ['@type' => 'Brand', 'name' => 'Rajaku', 'description' => 'Kecap manis kuliner ekstra gurih sari kedelai hitam pilihan serta Cuka Makan Rajaku untuk bakso, mie ayam, dan katering.'],
+                    ['@type' => 'Brand', 'name' => 'Jangkar', 'description' => 'Kecap manis ekonomis berkualitas untuk pedagang kuliner, angkringan, warteg, dan usaha makan harian.'],
+                    ['@type' => 'Brand', 'name' => 'Cabe Tani', 'description' => 'Saus sambal gurih pedas kental untuk gorengan, bakso, cilok, fried chicken, dan usaha kuliner.'],
+                    ['@type' => 'Brand', 'name' => 'Raja Tomat', 'description' => 'Saus tomat manis-asam segar seimbang untuk masakan keluarga dan usaha kuliner.'],
+                ],
+            ],
+            [
+                '@type' => 'WebSite',
+                '@id' => url('/') . '/#website',
+                'url' => url('/'),
+                'name' => 'My Wowin',
+                'description' => 'Toko Online & Pusat Grosir Resmi Kecap Manis & Bumbu Masak PT Wowin Purnomo Putera',
+                'publisher' => [
+                    '@id' => url('/') . '/#organization',
+                ],
+                'inLanguage' => 'id-ID',
+                'potentialAction' => [
+                    '@type' => 'SearchAction',
+                    'target' => url('/products') . '?search={search_term_string}',
+                    'query-input' => 'required name=search_term_string',
+                ],
+            ],
+            [
+                '@type' => 'ItemList',
+                '@id' => url('/') . '/#featured-products-list',
+                'name' => 'Produk Unggulan Resmi PT Wowin Purnomo Putera',
+                'itemListElement' => $homeItemListElements,
+            ],
+        ],
+    ];
+@endphp
+
 @extends('public.layouts.app')
 
-@section('title', 'WOWINFood')
+@section('title', 'My Wowin — Toko Resmi Kecap Manis & Bumbu Masak PT Wowin Purnomo Putera')
+@section('meta_description', 'Toko online & grosir resmi PT Wowin Purnomo Putera. Sedia Kecap Wowin Garam Himalaya, Rajaku, Jangkar, Saus Cabe Tani, Raja Tomat & kemasan jerigen berizin BPOM RI & Halal.')
+@section('canonical_url', url('/'))
+
+@section('structured_data')
+    <script type="application/ld+json">
+    {!! json_encode($homeSchemaGraph, JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE | JSON_HEX_TAG | JSON_PRETTY_PRINT) !!}
+    </script>
+@endsection
 
 @section('head')
 <link rel="icon" href="{{ asset('images/lg-h.png') }}" type="image/png">
-<meta name="description" content="WOWINFood - Temukan berbagai produk berkualitas dengan harga terbaik">
 @endsection
 
 @section('content')
 @php
-    // Mengambil semua bundling, urutkan dari yang terbaru diinput
-    $bundlings = \App\Models\Bundling::latest()->get();
-
-    // Mengambil 6 produk terbaru
-    $products = \App\Models\Product::latest()->take(6)->get(); 
+    $bundlings = $homeBundlings;
+    $products = $homeProducts;
 @endphp
 
 
 <section class="bg-gradient-to-r from-green-50 to-green-100 py-6 sm:py-8 lg:py-12 px-3 sm:px-4 rounded-xl sm:rounded-2xl lg:rounded-3xl w-full max-w-7xl mx-auto"
     x-data="heroSlider()"
     x-init="start()">
+    <h1 class="sr-only">My Wowin — Toko Resmi Kecap Manis Garam Himalaya, Saus &amp; Bumbu Masak PT Wowin Purnomo Putera</h1>
 
     <!-- Wrapper flex yang berubah sesuai device -->
     <div class="max-w-6xl mx-auto flex flex-col lg:flex-row items-center justify-between gap-4 sm:gap-6 lg:gap-8">
@@ -39,8 +131,8 @@
                     x-transition.opacity.duration.500ms
                     class="absolute top-0 left-0 w-full"
                 >
-                    <h1 class="text-xl sm:text-2xl md:text-3xl lg:text-4xl xl:text-5xl font-bold leading-tight mb-3 sm:mb-4"
-                        x-html="slideContent.title"></h1>
+                    <h2 class="text-xl sm:text-2xl md:text-3xl lg:text-4xl xl:text-5xl font-bold leading-tight mb-3 sm:mb-4"
+                        x-html="slideContent.title"></h2>
                     <p class="text-gray-600 mb-4 sm:mb-6 lg:mb-8 text-sm sm:text-base lg:text-lg leading-relaxed" 
                         x-html="slideContent.text"></p>
                     <div class="flex flex-col sm:flex-row flex-wrap gap-2 sm:gap-3 lg:gap-4 mb-4 sm:mb-6" 
@@ -406,6 +498,15 @@ function heroSlider() {
                 <h2 class="text-sm md:text-lg font-semibold text-gray-800">Produk Rekomendasi</h2>
                 <p class="text-xs md:text-base text-gray-500">Pilihan terbaik untuk kebutuhan Anda, dipilih khusus dengan kualitas premium.</p>
             </div>
+            <div>
+                <a href="{{ route('products') }}" 
+                   class="inline-flex items-center text-xs md:text-sm font-semibold text-[#16782d] hover:text-green-700 transition-colors group">
+                    <span>Lihat Semua Produk</span>
+                    <svg xmlns="http://www.w3.org/2000/svg" class="h-4 w-4 ml-1.5 transition-transform duration-200 group-hover:translate-x-1" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 5l7 7-7 7" />
+                    </svg>
+                </a>
+            </div>
         </div>
         
 
@@ -419,7 +520,7 @@ function heroSlider() {
                 </div>
                 @endif
 
-                <div class="relative overflow-hidden h-48">
+                <div class="relative overflow-hidden aspect-square flex items-center justify-center bg-white" style="aspect-ratio: 1 / 1;">
                     @if ($product->images->isNotEmpty())
                         <div class="absolute inset-0 bg-gradient-to-t from-black/10 to-transparent opacity-0 group-hover:opacity-100 transition-opacity duration-300"></div>
                         <img src="{{ asset('storage/' . $product->images->first()->image_url) }}"
@@ -440,7 +541,7 @@ function heroSlider() {
                     </h3>
                     <p class="text-xs text-gray-500 mb-2">
                         @if($product->isi_ml)
-                            {{ $product->isi_ml }} ml
+                            {{ $product->isi_ml }} {{ $product->satuan_isi ?? 'ml' }}
                         @elseif($product->berat)
                             {{ (float)$product->berat }} gr
                         @endif
@@ -522,16 +623,15 @@ function heroSlider() {
             @endforeach
         </div>
 
-        {{-- <div class="flex justify-center mt-12">
-            <a href="{{ Auth::check() ? route('products') : route('auth.register') }}"
-               class="group inline-flex items-center px-6 py-3 bg-white border border-[#16782d] text-[#16782d] hover:bg-gradient-to-r hover:from-[#16782d] hover:to-[#45a35a] hover:text-white font-medium rounded-xl transition-all duration-300 shadow-sm relative overflow-hidden">
-                <span class="relative z-10">Lihat Semua Produk</span>
-                <svg xmlns="http://www.w3.org/2000/svg" class="h-4 w-4 ml-2 transition-transform duration-300 group-hover:translate-x-1 relative z-10" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+        <div class="flex justify-center mt-10 md:mt-12">
+            <a href="{{ route('products') }}"
+               class="group inline-flex items-center px-6 py-3 bg-white border-2 border-[#16782d] text-[#16782d] hover:bg-[#16782d] hover:text-white font-semibold text-sm rounded-xl transition-all duration-300 shadow-sm hover:shadow-md transform hover:-translate-y-0.5">
+                <span>Lihat Semua Produk</span>
+                <svg xmlns="http://www.w3.org/2000/svg" class="h-4 w-4 ml-2 transition-transform duration-300 group-hover:translate-x-1" fill="none" viewBox="0 0 24 24" stroke="currentColor">
                     <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M14 5l7 7m0 0l-7 7m7-7H3" />
                 </svg>
-                <span class="absolute inset-0 w-0 bg-gradient-to-r from-[#16782d] to-[#45a35a] transition-all duration-300 ease-out group-hover:w-full"></span>
             </a>
-        </div> --}}
+        </div>
     </div>
 <div x-show="showModal" 
      x-transition:enter="transition ease-out duration-300"

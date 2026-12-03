@@ -147,29 +147,53 @@
             
         </div>
 
-        <!-- Filter & Export -->
-        <div class="flex justify-between mb-4">
-            <div class="flex space-x-2">
-                <form action="{{ route('superadmin.products.index') }}" method="GET">
-                    {{-- Pertahankan pencarian jika sedang digunakan --}}
+        <!-- Tab Status & Filter -->
+        <div class="flex flex-col md:flex-row md:items-center md:justify-between gap-4 mb-4">
+            <!-- Tabs Menu Status Arsip -->
+            <div class="flex items-center space-x-1.5 bg-gray-100 p-1 rounded-xl">
+                <a href="{{ route('superadmin.products.index', array_merge(request()->query(), ['status' => 'active'])) }}" 
+                    class="px-3.5 py-1.5 rounded-lg text-xs font-semibold transition flex items-center {{ ($status ?? 'active') === 'active' ? 'bg-purple-700 text-white shadow' : 'text-gray-600 hover:text-purple-700' }}">
+                    <i class="fas fa-box-open mr-1.5"></i>
+                    Produk Aktif
+                    <span class="ml-1.5 px-1.5 py-0.5 rounded-full text-[10px] {{ ($status ?? 'active') === 'active' ? 'bg-purple-800 text-white' : 'bg-gray-200 text-gray-700' }}">
+                        {{ $countActive ?? 0 }}
+                    </span>
+                </a>
+                <a href="{{ route('superadmin.products.index', array_merge(request()->query(), ['status' => 'archived'])) }}" 
+                    class="px-3.5 py-1.5 rounded-lg text-xs font-semibold transition flex items-center {{ ($status ?? '') === 'archived' ? 'bg-amber-600 text-white shadow' : 'text-gray-600 hover:text-amber-700' }}">
+                    <i class="fas fa-box-archive mr-1.5"></i>
+                    Diarsipkan
+                    <span class="ml-1.5 px-1.5 py-0.5 rounded-full text-[10px] {{ ($status ?? '') === 'archived' ? 'bg-amber-700 text-white' : 'bg-gray-200 text-gray-700' }}">
+                        {{ $countArchived ?? 0 }}
+                    </span>
+                </a>
+                <a href="{{ route('superadmin.products.index', array_merge(request()->query(), ['status' => 'all'])) }}" 
+                    class="px-3.5 py-1.5 rounded-lg text-xs font-semibold transition flex items-center {{ ($status ?? '') === 'all' ? 'bg-gray-800 text-white shadow' : 'text-gray-600 hover:text-gray-900' }}">
+                    <i class="fas fa-list mr-1.5"></i>
+                    Semua
+                    <span class="ml-1.5 px-1.5 py-0.5 rounded-full text-[10px] {{ ($status ?? '') === 'all' ? 'bg-gray-700 text-white' : 'bg-gray-200 text-gray-700' }}">
+                        {{ $countAll ?? 0 }}
+                    </span>
+                </a>
+            </div>
+
+            <!-- Sort & Tambah Button -->
+            <div class="flex items-center space-x-2">
+                <form action="{{ route('superadmin.products.index') }}" method="GET" class="flex items-center">
+                    <input type="hidden" name="status" value="{{ request('status', 'active') }}">
                     <input type="hidden" name="search" value="{{ request('search') }}">
             
                     <select name="sort" onchange="this.form.submit()" 
-                        class="border border-gray-300 rounded-lg px-3 py-2 text-sm focus:ring-purple-700 focus:border-purple-700">
-                        <option value="">Semua Produk</option>
+                        class="border border-gray-300 rounded-lg px-3 py-1.5 text-xs focus:ring-purple-700 focus:border-purple-700 bg-white">
+                        <option value="">Urutkan</option>
                         <option value="latest" {{ request('sort') == 'latest' ? 'selected' : '' }}>Terbaru</option>
                         <option value="oldest" {{ request('sort') == 'oldest' ? 'selected' : '' }}>Terlama</option>
                     </select>
                 </form>
-            </div>
-            
-            <div class="flex space-x-2">
-                <a href="{{ route('superadmin.products.create') }}" class="bg-purple-700 text-white px-4 py-2 rounded-lg text-sm hover:bg-[#135e24] transition flex items-center">
-                    <i class="fas fa-plus mr-2"></i> Tambah Produk
+
+                <a href="{{ route('superadmin.products.create') }}" class="bg-purple-700 text-white px-3.5 py-1.5 rounded-lg text-xs font-medium hover:bg-[#135e24] transition flex items-center shadow-sm">
+                    <i class="fas fa-plus mr-1.5"></i> Tambah Produk
                 </a>
-                <!--<a href="#" class="bg-gray-700 text-white px-4 py-2 rounded-lg text-sm hover:bg-gray-800 transition flex items-center">-->
-                <!--    <i class="fas fa-file-pdf mr-2"></i> Export PDF-->
-                <!--</a>-->
             </div>
         </div>
 
@@ -232,12 +256,23 @@
                                 </div>
                             </td>
                             <td class="px-6 py-4">
-                                <div class="font-medium text-gray-900">{{ $product->nama_produk }}</div>
+                                <div class="flex items-center space-x-1.5 flex-wrap gap-y-1">
+                                    <span class="font-medium text-gray-900">{{ $product->nama_produk }}</span>
+                                    @if ($product->is_archived)
+                                        <span class="inline-flex items-center bg-amber-100 text-amber-800 text-[10px] font-bold px-1.5 py-0.5 rounded border border-amber-300">
+                                            <i class="fas fa-box-archive mr-1"></i> Diarsipkan
+                                        </span>
+                                    @else
+                                        <span class="inline-flex items-center bg-green-100 text-green-700 text-[10px] font-semibold px-1.5 py-0.5 rounded border border-green-200">
+                                            Aktif
+                                        </span>
+                                    @endif
+                                </div>
                                 <div class="text-xs text-gray-500">ID: {{ $product->id_product }}</div>
                             </td>
                             <td class="px-6 py-4">
-                                <span class="bg-blue-50 text-blue-700 px-2 py-1 rounded-md text-xs font-medium">
-                                    {{ $product->isi_ml }} ml
+                                <span class="bg-blue-50 text-blue-700 px-2 py-1 rounded-md text-xs font-semibold">
+                                    {{ $product->isi_ml }} {{ $product->satuan_isi ?? 'ml' }}
                                 </span>
                             </td>
                             <td class="px-6 py-4">
@@ -249,10 +284,10 @@
                                 <span class="font-medium">Rp {{ number_format($product->harga, 0, ',', '.') }}</span>
                             </td>
                             <td class="px-6 py-4">
-                                <div class="flex justify-center items-center gap-2">
+                                <div class="flex items-center justify-center gap-1.5 whitespace-nowrap">
                                     <!-- Tombol Detail -->
-<div x-data="{ open: false }" class="relative">
-    <button x-on:click="open = true" class="px-3 py-1.5 text-white text-xs bg-purple-700 rounded-md hover:bg-[#135e24] transition flex items-center">
+<div x-data="{ open: false }" class="inline-block">
+    <button x-on:click="open = true" class="px-2.5 py-1.5 text-white text-xs bg-purple-700 hover:bg-purple-800 rounded-md transition inline-flex items-center shadow-sm">
         <i class="fas fa-eye mr-1"></i> Detail
     </button>
 
@@ -299,7 +334,7 @@
                 <div class="space-y-3">
                     @foreach ([
                         'Nama Produk' => ['fas fa-tag', $product->nama_produk],
-                        'Isi per (ml)' => ['fas fa-flask', $product->isi_ml . ' ml'],
+                        'Isi Bersih (Publik)' => ['fas fa-balance-scale', $product->isi_ml . ' ' . ($product->satuan_isi ?? 'ml')],
                         'Gramasi (Berat)' => ['fas fa-weight-hanging', ($product->berat ? number_format($product->berat, 0, ',', '.') . ' gr' : '-')],
                         'Harga' => ['fas fa-money-bill-wave', 'Rp ' . number_format($product->harga, 0, ',', '.')],
                         'Isi Karton' => ['fas fa-box', $product->isi_karton],
@@ -339,9 +374,9 @@
 </div>
 
                      <!-- Edit Button dengan Modal yang Lengkap -->
-<div x-data="{ showEditModal: false }" class="relative">
+<div x-data="{ showEditModal: false }" class="inline-block">
     <button @click="showEditModal = true; $nextTick(() => initProductEditor('{{ $product->id_product }}'))" 
-        class="px-3 py-1.5 text-xs text-white bg-blue-500 hover:bg-blue-600 rounded-md transition flex items-center">
+        class="px-2.5 py-1.5 text-xs text-white bg-blue-500 hover:bg-blue-600 rounded-md transition inline-flex items-center shadow-sm">
         <i class="fas fa-edit mr-1"></i> Edit
     </button>
     
@@ -386,11 +421,24 @@
                         <script>
                         const searchUrl = "{{ route('superadmin.categories.search') }}";
                         </script>
-                        <!-- Isi ML -->
+                        <!-- Isi & Satuan Ukuran (Publik) -->
                         <div class="space-y-2">
-                            <label class="block text-sm font-medium text-gray-700">Isi per (ml)</label>
-                            <input type="text" name="isi_ml" value="{{ $product->isi_ml }}"
-                                class="w-full border border-gray-300 rounded-lg px-3 py-2 focus:ring focus:ring-purple-700 focus:border-purple-700">
+                            <label class="block text-sm font-medium text-gray-700">Isi & Satuan Ukuran (Publik)</label>
+                            <div class="grid grid-cols-3 gap-2">
+                                <div class="col-span-2">
+                                    <input type="number" name="isi_ml" value="{{ $product->isi_ml }}" placeholder="Contoh: 600"
+                                        class="w-full border border-gray-300 rounded-lg px-3 py-2 focus:ring focus:ring-purple-700 focus:border-purple-700">
+                                </div>
+                                <div>
+                                    <select name="satuan_isi" class="w-full border border-gray-300 rounded-lg px-2 py-2 focus:ring focus:ring-purple-700 focus:border-purple-700 bg-white font-medium text-sm">
+                                        <option value="ml" {{ ($product->satuan_isi ?? 'ml') == 'ml' ? 'selected' : '' }}>ml</option>
+                                        <option value="gr" {{ ($product->satuan_isi ?? 'ml') == 'gr' ? 'selected' : '' }}>gr (Gram)</option>
+                                        <option value="kg" {{ ($product->satuan_isi ?? 'ml') == 'kg' ? 'selected' : '' }}>kg</option>
+                                        <option value="liter" {{ ($product->satuan_isi ?? 'ml') == 'liter' ? 'selected' : '' }}>liter</option>
+                                    </select>
+                                </div>
+                            </div>
+                            <p class="text-xs text-gray-400">Pilih 'gr' untuk kemasan gramasi/pouch/dos, atau 'ml' untuk botol cair.</p>
                         </div>
 
                         <!-- Berat (Gram) -->
@@ -438,25 +486,44 @@
                         </div>
 
                         <!-- Gambar Lama -->
-<div class="space-y-2 md:col-span-2">
-    <label class="block text-sm font-medium text-gray-700">Gambar Produk</label>
-    <div class="grid grid-cols-2 md:grid-cols-4 gap-4">
-        @foreach ($product->images as $image)
-            <div class="space-y-1">
-                <img src="{{ asset('storage/' . $image->image_url) }}" class="w-full h-24 object-cover rounded border">
-                
-                <label class="block text-xs mt-1">
-                    Ganti Gambar:
-                    <input type="file" name="replace_image[{{ $image->id }}]">
-                </label>
-                
-                <label class="text-xs text-red-600 mt-1 block">
-                    <input type="checkbox" name="hapus[]" value="{{ $image->id }}"> Hapus
-                </label>
-            </div>
-        @endforeach
-    </div>
-</div>
+                        <div class="space-y-2 md:col-span-2">
+                            <label class="block text-sm font-medium text-gray-700">Gambar Produk</label>
+                            @if ($product->images->isEmpty())
+                                <p class="text-xs text-gray-400 italic">Belum ada gambar produk.</p>
+                            @else
+                                <div class="grid grid-cols-2 md:grid-cols-4 gap-4">
+                                    @foreach ($product->images as $image)
+                                        <div class="p-2 border rounded-lg bg-gray-50 flex flex-col justify-between space-y-2 relative" x-data="{ markedDelete: false }">
+                                            <div class="relative">
+                                                <img src="{{ asset('storage/' . $image->image_url) }}" 
+                                                    :class="markedDelete ? 'opacity-30 grayscale' : ''"
+                                                    class="w-full h-24 object-cover rounded border transition duration-200">
+                                                @if ($image->is_primary)
+                                                    <span class="absolute top-1 left-1 bg-purple-600 text-white text-[10px] font-semibold px-1.5 py-0.5 rounded shadow">
+                                                        Utama
+                                                    </span>
+                                                @endif
+                                                <div x-show="markedDelete" x-cloak class="absolute inset-0 flex items-center justify-center bg-red-600 bg-opacity-80 text-white text-xs font-bold rounded">
+                                                    <i class="fas fa-trash-alt mr-1"></i> Akan Dihapus
+                                                </div>
+                                            </div>
+                                            
+                                            <div class="space-y-1">
+                                                <label class="block text-[11px] text-gray-600 font-medium">
+                                                    Ganti Gambar:
+                                                    <input type="file" name="replace_image[{{ $image->id_image }}]" accept="image/*" class="w-full text-xs text-gray-500 file:mr-1 file:py-0.5 file:px-2 file:rounded file:border-0 file:text-[11px] file:bg-purple-50 file:text-purple-700 hover:file:bg-purple-100">
+                                                </label>
+                                                
+                                                <label class="flex items-center text-xs text-red-600 font-semibold cursor-pointer pt-1 border-t border-gray-200 hover:text-red-700">
+                                                    <input type="checkbox" name="hapus[]" value="{{ $image->id_image }}" x-model="markedDelete" class="rounded text-red-600 focus:ring-red-500 mr-1.5"> 
+                                                    <span>Hapus</span>
+                                                </label>
+                                            </div>
+                                        </div>
+                                    @endforeach
+                                </div>
+                            @endif
+                        </div>
 
 <!-- Gambar Baru -->
 <div class="space-y-2 md:col-span-2 mt-4">
@@ -483,12 +550,34 @@
         </div>
     </div>
 </div>
+
+                                    <!-- Arsipkan / Pulihkan Button -->
+                                    @if ($product->is_archived)
+                                        <form action="{{ route('superadmin.products.toggle-archive', $product->id_product) }}" method="POST" class="inline-flex m-0 p-0"
+                                            onsubmit="return confirm('Pulihkan produk \'{{ addslashes($product->nama_produk) }}\' agar tampil kembali di katalog toko dan aplikasi?');">
+                                            @csrf
+                                            @method('PATCH')
+                                            <button type="submit" class="px-2.5 py-1.5 text-xs text-white bg-emerald-600 hover:bg-emerald-700 rounded-md transition inline-flex items-center shadow-sm" title="Pulihkan / Aktifkan kembali produk">
+                                                <i class="fas fa-undo mr-1"></i> Pulihkan
+                                            </button>
+                                        </form>
+                                    @else
+                                        <form action="{{ route('superadmin.products.toggle-archive', $product->id_product) }}" method="POST" class="inline-flex m-0 p-0"
+                                            onsubmit="return confirm('Arsipkan produk \'{{ addslashes($product->nama_produk) }}\'? Produk yang diarsipkan tidak akan muncul di katalog publik dan aplikasi mobile.');">
+                                            @csrf
+                                            @method('PATCH')
+                                            <button type="submit" class="px-2.5 py-1.5 text-xs text-white bg-amber-500 hover:bg-amber-600 rounded-md transition inline-flex items-center shadow-sm" title="Arsipkan produk dari katalog">
+                                                <i class="fas fa-box-archive mr-1"></i> Arsipkan
+                                            </button>
+                                        </form>
+                                    @endif
+
                                     <!-- Hapus Button -->
-                                    <form action="{{ route('superadmin.products.destroy', $product->id_product) }}" method="POST" 
+                                    <form action="{{ route('superadmin.products.destroy', $product->id_product) }}" method="POST" class="inline-flex m-0 p-0"
                                         onsubmit="return confirm('Yakin ingin menghapus produk ini?');">
                                         @csrf
                                         @method('DELETE')
-                                        <button type="submit" class="px-3 py-1.5 text-xs text-white bg-red-500 hover:bg-red-600 rounded-md transition flex items-center">
+                                        <button type="submit" class="px-2.5 py-1.5 text-xs text-white bg-red-500 hover:bg-red-600 rounded-md transition inline-flex items-center shadow-sm" title="Hapus produk">
                                             <i class="fas fa-trash-alt mr-1"></i> Hapus
                                         </button>
                                     </form>

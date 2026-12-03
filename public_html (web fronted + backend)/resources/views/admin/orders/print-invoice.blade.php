@@ -376,22 +376,40 @@
         </table>
 
         <!-- Total dan Footer -->
+        @php
+            $invSubtotal = (float) $order->orderItems->sum(fn($i) => $i->price * $i->quantity);
+            $invShipGross = (float) ($order->shipping_cost ?? 0);
+            $invShipDisc = (float) ($order->shipping_discount ?? 0);
+            $invPoin = (float) ($order->potongan_poin ?? 0);
+        @endphp
         <div class="total-section">
             <table style="max-width: 350px; margin-left: auto;">
                 <tr>
                     <td>Subtotal:</td>
-                    <td class="text-right">Rp {{ number_format($order->total, 0, ',', '.') }}</td>
+                    <td class="text-right">Rp {{ number_format($invSubtotal, 0, ',', '.') }}</td>
                 </tr>
-                @if(isset($order->shipping_cost) && $order->shipping_cost > 0)
-                <tr>
-                    <td>Biaya Pengiriman:</td>
-                    <td class="text-right">Rp {{ number_format($order->shipping_cost, 0, ',', '.') }}</td>
-                </tr>
-                @endif
                 @if(isset($order->discount) && $order->discount > 0)
                 <tr>
                     <td>Diskon:</td>
                     <td class="text-right">- Rp {{ number_format($order->discount, 0, ',', '.') }}</td>
+                </tr>
+                @endif
+                @if($invPoin > 0)
+                <tr>
+                    <td>Potongan Poin ({{ number_format($order->points_used ?? 0) }} Poin):</td>
+                    <td class="text-right">- Rp {{ number_format($invPoin, 0, ',', '.') }}</td>
+                </tr>
+                @endif
+                @if($invShipGross > 0)
+                <tr>
+                    <td>Biaya Pengiriman ({{ $order->shipping_courier ?? 'J&T Express' }}):</td>
+                    <td class="text-right">Rp {{ number_format($invShipGross, 0, ',', '.') }}</td>
+                </tr>
+                @endif
+                @if($invShipDisc > 0)
+                <tr>
+                    <td>Diskon Ongkir ({{ $order->voucher_code ?: 'Voucher' }}):</td>
+                    <td class="text-right">- Rp {{ number_format($invShipDisc, 0, ',', '.') }}</td>
                 </tr>
                 @endif
                 <tr class="total-row">

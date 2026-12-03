@@ -1,10 +1,72 @@
+@php
+    $catalogUrl = route('products');
+    $catalogTitle = !empty($query)
+        ? 'Pencarian Produk: ' . $query . ' - My Wowin'
+        : 'Katalog Produk Bumbu & Kecap Resmi - My Wowin';
+    $catalogMetaDesc = 'Katalog lengkap kecap manis, saus sambal, saus tomat, dan cuka makan produksi PT Wowin Purnomo Putera dengan harga eceran dan grosir resmi.';
+
+    $itemListElements = [];
+    foreach (($products ?? []) as $idx => $prod) {
+        $itemListElements[] = [
+            '@type' => 'ListItem',
+            'position' => $idx + 1,
+            'name' => $prod->nama_produk,
+            'url' => route('products.detail', ['id' => $prod->id_product]),
+        ];
+    }
+
+    $catalogSchema = [
+        '@context' => 'https://schema.org',
+        '@graph' => [
+            [
+                '@type' => 'BreadcrumbList',
+                '@id' => $catalogUrl . '#breadcrumb',
+                'itemListElement' => [
+                    [
+                        '@type' => 'ListItem',
+                        'position' => 1,
+                        'name' => 'Beranda',
+                        'item' => url('/'),
+                    ],
+                    [
+                        '@type' => 'ListItem',
+                        'position' => 2,
+                        'name' => 'Produk',
+                        'item' => $catalogUrl,
+                    ],
+                ],
+            ],
+            [
+                '@type' => 'CollectionPage',
+                '@id' => $catalogUrl . '#collection',
+                'url' => $catalogUrl,
+                'name' => $catalogTitle,
+                'description' => $catalogMetaDesc,
+                'inLanguage' => 'id-ID',
+                'mainEntity' => [
+                    '@type' => 'ItemList',
+                    'numberOfItems' => count($itemListElements),
+                    'itemListElement' => $itemListElements,
+                ],
+            ],
+        ],
+    ];
+@endphp
+
 @extends('public.layouts.app')
 
-@section('title', 'WOWINFood')
+@section('title', $catalogTitle)
+@section('meta_description', $catalogMetaDesc)
+@section('canonical_url', $catalogUrl)
+
+@section('structured_data')
+    <script type="application/ld+json">
+    {!! json_encode($catalogSchema, JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE | JSON_HEX_TAG | JSON_PRETTY_PRINT) !!}
+    </script>
+@endsection
 
 @section('head')
 <link rel="icon" href="{{ asset('images/lg-h.png') }}" type="image/png">
-<meta name="description" content="WOWINFood - Temukan berbagai produk berkualitas dengan harga terbaik">
 <style>
     /* Impor Font Poppins */
     @import url('https://fonts.googleapis.com/css2?family=Poppins:wght@300;400;500;600;700&display=swap');
@@ -43,7 +105,7 @@
 
 
     <section>
-        <h2 class="te xt-xl font-semibold text-left">Produk Terbaru</h2>
+        <h2 class="text-xl font-semibold text-left">Produk Terbaru</h2>
         <p class="text-left text-xs text-gray-500">Menampilkan Keseluruhan Produk</p>
         <br>
         <!-- Grid Produk: 2 Kolom di Mobile, 6 Kolom di Desktop -->
@@ -83,9 +145,9 @@
     <div class="relative group bg-white rounded-xl shadow-md hover:shadow-xl transition-all duration-300 overflow-hidden border border-gray-100 flex flex-col h-full transform hover:-translate-y-1">
         
         <a href="{{ route('products.detail', ['id' => $product->id_product]) }}" class="block flex-grow">
-            <div class="relative aspect-[4/5] flex items-center justify-center bg-white">
+            <div class="relative aspect-square flex items-center justify-center bg-white overflow-hidden" style="aspect-ratio: 1 / 1;">
                 @if ($product->images->isNotEmpty()) 
-                    <img src="{{ asset('storage/' . $product->images->first()->image_url) }}" class="h-full w-full object-cover transition-transform duration-500 group-hover:scale-105" />
+                    <img src="{{ asset('storage/' . $product->images->first()->image_url) }}" alt="{{ $product->nama_produk }}" class="h-full w-full object-cover transition-transform duration-500 group-hover:scale-105" />
                 @else
                     <div class="w-full h-full flex items-center justify-center bg-gray-100 text-gray-300">
                         <svg xmlns="http://www.w3.org/2000/svg" class="h-10 w-10 md:h-16 md:w-16" fill="none" viewBox="0 0 24 24" stroke="currentColor">
@@ -99,7 +161,7 @@
                 <h3 class="text-xs md:text-sm font-semibold text-gray-800 line-clamp-2">
                     {{ $product->nama_produk }}
                 </h3>
-                <p class="text-gray-500 text-[10px] md:text-xs mb-1">{{ $product->isi_ml }} ml</p>
+                <p class="text-gray-500 text-[10px] md:text-xs mb-1">{{ $product->isi_ml }} {{ $product->satuan_isi ?? 'ml' }}</p>
                 <p class="text-[#16782d] font-bold text-xs md:text-sm mt-1">
                     Rp{{ number_format($product->harga_pcs, 0, ',', '.') }} <span class="text-[10px] text-gray-500 font-normal">/ pcs</span>
                 </p>

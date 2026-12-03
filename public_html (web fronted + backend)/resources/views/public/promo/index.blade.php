@@ -1,6 +1,8 @@
 @extends('public.layouts.app')
 
-@section('title', 'WOWINFood')
+@section('title', 'Promo & Paket Bundling Hemat - My Wowin')
+@section('meta_description', 'Nikmati promo paket bundling hemat produk kecap dan saus resmi PT Wowin Purnomo Putera di My Wowin.')
+@section('canonical_url', route('promo'))
 
 @section('head')
 <link rel="icon" href="{{ asset('images/lg-h.png') }}" type="image/png">
@@ -33,7 +35,7 @@
 <!-- Promo Section -->
 <section class="container mx-auto px-4 py-8">
     <div class="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 gap-6">
-        @foreach ($bundlings as $bundling)
+        @forelse ($bundlings as $bundling)
             <div class="bg-white shadow-md rounded-lg overflow-hidden cursor-pointer" 
                  onclick="window.location.href='{{ route('promo.detail', ['id' => $bundling->id_bundling]) }}'">
                 <img src="{{ asset('storage/' . $bundling->barang_bundling) }}" alt="{{ $bundling->nama_bundling }}" class="w-full h-48 object-cover">
@@ -41,7 +43,12 @@
                     <h2 class="text-lg font-semibold text-gray-800">{{ $bundling->nama_bundling }}</h2>
                 </div>
             </div>
-        @endforeach
+        @empty
+            <div class="col-span-full text-center py-12 bg-white rounded-xl shadow-sm border border-gray-100">
+                <p class="text-gray-600 font-semibold text-base">Belum ada promo bundling yang tersedia saat ini.</p>
+                <p class="text-gray-400 text-sm mt-1">Silakan lihat produk unggulan kami lainnya di halaman katalog.</p>
+            </div>
+        @endforelse
     </div>
 </section>
 

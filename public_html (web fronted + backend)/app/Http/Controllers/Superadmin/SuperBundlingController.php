@@ -5,6 +5,7 @@ use App\Models\Bundling;
 use App\Models\Product;
 use App\Http\Controllers\Controller;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\Storage;
 
 class SuperBundlingController extends Controller
@@ -15,37 +16,51 @@ class SuperBundlingController extends Controller
     public function index(Request $request)
     {
         $query = Bundling::query();
-        
-    
+
+        // Filter status arsip (default: active)
+        $archive = $request->input('archive', 'active');
+        if ($archive === 'archived') {
+            $query->where('is_archived', true);
+        } elseif ($archive === 'all') {
+            // Semua bundling (aktif & arsip)
+        } else {
+            $query->where('is_archived', false);
+            $archive = 'active';
+        }
+
         // Filter search
         if ($request->filled('search')) {
             $query->where('nama_bundling', 'like', '%' . $request->search . '%');
         }
-    
+
         // Filter status waktu diskon
         if ($request->filled('status')) {
             $today = now();
-    
+
             switch ($request->status) {
                 case 'active':
                     $query->where('waktu_diskon_mulai', '<=', $today)
                           ->where('waktu_diskon_selesai', '>=', $today);
                     break;
-    
+
                 case 'upcoming':
                     $query->where('waktu_diskon_mulai', '>', $today);
                     break;
-    
+
                 case 'expired':
                     $query->where('waktu_diskon_selesai', '<', $today);
                     break;
             }
         }
-    
-         $bundlings = $query->with('products')->paginate(10)->appends($request->all()); // pastikan relasi juga dimuat
-            $products = Product::all(); // ✅ Tambahkan ini
-    
-        return view('superadmin.bundlings.index',  compact('bundlings', 'products'));
+
+        $bundlings = $query->with('products')->latest()->paginate(10)->appends($request->all());
+        $products = Product::all();
+
+        $countActive = Bundling::where('is_archived', false)->count();
+        $countArchived = Bundling::where('is_archived', true)->count();
+        $countAll = Bundling::count();
+
+        return view('superadmin.bundlings.index', compact('bundlings', 'products', 'archive', 'countActive', 'countArchived', 'countAll'));
     }
     
 
@@ -184,8 +199,24 @@ $bundling->update([
     // Hapus produk dari database
     $bundling->delete();
 
+    Cache::forget('ai_discovery.llms_full_txt.v1');
+    Cache::forget('ai_discovery.sitemap_xml.v1');
+
     return redirect()->route('superadmin.bundlings.index')->with('success', 'Produk berhasil dihapus!');
 }
+
+    public function toggleArchive($id)
+    {
+        $bundling = Bundling::findOrFail($id);
+        $bundling->is_archived = !$bundling->is_archived;
+        $bundling->save();
+
+        Cache::forget('ai_discovery.llms_full_txt.v1');
+        Cache::forget('ai_discovery.sitemap_xml.v1');
+
+        $actionText = $bundling->is_archived ? 'diarsipkan' : 'dipulihkan (aktif kembali)';
+        return back()->with('success', "Bundling '{$bundling->nama_bundling}' berhasil {$actionText}!");
+    }
 private function convertToEmbed(?string $link): ?string
 {
     if (!$link) return null;

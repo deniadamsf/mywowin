@@ -24,9 +24,8 @@ class BannerController extends Controller
     // Mengirim Promo Bundling ke Flutter
     public function getBundlings()
     {
-        // Mengambil data bundling promo terbaru
-        // Anda juga bisa menambahkan filter where('status', 'active') jika diperlukan nanti
-        $bundlings = Bundling::latest()->get();
+        // Mengambil data bundling promo aktif terbaru (bundling yang diarsipkan disembunyikan dari APK mobile)
+        $bundlings = Bundling::where('is_archived', false)->latest()->get();
         
         return response()->json([
             'status' => 'success',

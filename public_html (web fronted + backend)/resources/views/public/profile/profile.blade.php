@@ -9,9 +9,10 @@
 @section('content')
 <br>
 @php
-    $bundlings = \App\Models\Bundling::all(); // Ambil semua data dari tabel bundlings
+    $bundlings = \App\Models\Bundling::where('is_archived', false)->latest()->get(); // Ambil bundling aktif dari tabel bundlings
 @endphp
 
+@if ($bundlings->isNotEmpty())
 <section class="carousel-section relative w-full max-w-6xl mx-auto mt-6 group">
     <!-- Carousel Wrapper -->
     <div class="overflow-hidden relative rounded-lg shadow-lg border border-gray-200">
@@ -67,6 +68,7 @@
 </div>
 
 </section>
+@endif
 
 
 @endsection

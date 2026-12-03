@@ -154,6 +154,10 @@ public function addBundling(Request $request)
 
     $bundling = Bundling::findOrFail($bundlingId);
 
+    if ($bundling->is_archived) {
+        return redirect()->back()->with('error', 'Promo bundling ini sudah diarsipkan dan tidak tersedia.');
+    }
+
     // Cek apakah bundling sudah ada di keranjang user
     $cart = Cart::where('user_id', Auth::id())
         ->where('product_id', null) // misal bundling disimpan dengan product_id null dan bundling_id di kolom lain

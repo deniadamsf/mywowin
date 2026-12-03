@@ -141,10 +141,29 @@
         </tr>
         @endif
 
-        @if (($order->shipping_fee ?? 0) > 0)
+        @php
+            $shipGross = (float) ($discountData['shippingCost'] ?? $order->shipping_cost ?? 0);
+            $shipDisc = (float) ($discountData['shippingDiscount'] ?? $order->shipping_discount ?? 0);
+            $shipNet = max(0, $shipGross - $shipDisc);
+            $weightKg = (float) ($order->total_weight_kg ?? 1);
+        @endphp
+
         <tr>
-            <td>Biaya Pengiriman</td>
-            <td class="text-right">Rp{{ number_format($order->shipping_fee, 0, ',', '.') }}</td>
+            <td>Biaya Pengiriman ({{ $order->shipping_courier ?? 'J&T Express' }}{{ $shipGross > 0 ? ' - ' . number_format($weightKg, ($weightKg == floor($weightKg) ? 0 : 1), ',', '.') . ' Kg' : '' }})</td>
+            <td class="text-right">
+                @if ($shipGross > 0 && $shipNet == 0)
+                    <span style="text-decoration: line-through; color: #999; font-size: 11px;">Rp{{ number_format($shipGross, 0, ',', '.') }}</span>
+                    <span class="text-green" style="font-weight: bold;"> GRATIS (Rp0)</span>
+                @else
+                    Rp{{ number_format($shipGross, 0, ',', '.') }}
+                @endif
+            </td>
+        </tr>
+
+        @if ($shipDisc > 0)
+        <tr>
+            <td class="text-green" style="font-weight: bold;">Diskon Ongkir ({{ $order->voucher_code ?: 'Voucher Gratis Ongkir' }})</td>
+            <td class="text-right text-green" style="font-weight: bold;">- Rp{{ number_format($shipDisc, 0, ',', '.') }}</td>
         </tr>
         @endif
     </table>

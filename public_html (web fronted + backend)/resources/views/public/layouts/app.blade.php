@@ -15,26 +15,27 @@
     <meta http-equiv="X-UA-Compatible" content="ie=edge">
 
     {{-- JUDUL DINAMIS --}}
-    <title>@yield('title', 'MyWowin - Sahabat Hidangan Anda')</title>
+    <title>@yield('title', 'My Wowin — Toko Resmi Kecap Manis & Bumbu Masak PT Wowin Purnomo Putera')</title>
 
     {{-- META DESCRIPTION DINAMIS --}}
-    <meta name="description" content="@yield('meta_description', 'Platform resmi member dan agen Wowin Food.')">
+    <meta name="description" content="@yield('meta_description', 'Belanja online eceran & grosir pabrik Kecap Wowin Garam Himalaya, Kecap Rajaku, Kecap Jangkar, Saus Cabe Tani, Saus Raja Tomat, dan Cuka Makan berizin BPOM RI & Halal.')">
 
-    {{-- CANONICAL URL --}}
+    {{-- CANONICAL URL & AI DISCOVERY --}}
     <link rel="canonical" href="@yield('canonical_url', url()->current())" />
+    <link rel="alternate" type="text/plain" href="{{ url('/llms.txt') }}" title="My Wowin AI & LLM Summary" />
 
     {{-- OPEN GRAPH SEO --}}
     <meta property="og:site_name" content="My Wowin" />
     <meta property="og:type" content="@yield('og_type', 'website')" />
     <meta property="og:url" content="@yield('canonical_url', url()->current())" />
-    <meta property="og:title" content="@yield('title', 'MyWowin')" />
-    <meta property="og:description" content="@yield('meta_description', 'Platform resmi member Wowin.')" />
+    <meta property="og:title" content="@yield('title', 'My Wowin — Toko Resmi Kecap Manis & Bumbu Masak PT Wowin Purnomo Putera')" />
+    <meta property="og:description" content="@yield('meta_description', 'Belanja online eceran & grosir pabrik Kecap Wowin Garam Himalaya, Kecap Rajaku, Kecap Jangkar, Saus Cabe Tani, Saus Raja Tomat, dan Cuka Makan berizin BPOM RI & Halal.')" />
     <meta property="og:image" content="@yield('meta_image', asset('images/logo-wowin.png'))" /> 
 
     {{-- TWITTER CARD SEO --}}
     <meta name="twitter:card" content="summary_large_image" />
-    <meta name="twitter:title" content="@yield('title', 'MyWowin')" />
-    <meta name="twitter:description" content="@yield('meta_description', 'Platform resmi member Wowin.')" />
+    <meta name="twitter:title" content="@yield('title', 'My Wowin — Toko Resmi Kecap Manis & Bumbu Masak PT Wowin Purnomo Putera')" />
+    <meta name="twitter:description" content="@yield('meta_description', 'Belanja online eceran & grosir pabrik Kecap Wowin Garam Himalaya, Kecap Rajaku, Kecap Jangkar, Saus Cabe Tani, Saus Raja Tomat, dan Cuka Makan berizin BPOM RI & Halal.')" />
     <meta name="twitter:image" content="@yield('meta_image', asset('images/logo-wowin.png'))" />
 
     {{-- STRUCTURED DATA (SCHEMA.ORG JSON-LD FOR GOOGLE RICH RESULTS) --}}

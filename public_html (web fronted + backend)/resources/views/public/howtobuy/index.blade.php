@@ -43,8 +43,12 @@
         </span>
     </div>
 </div>
-<br>
 <h1 class="text-2xl font-semibold text-black text-center">Cara Belanja</h1>
+<div class="max-w-3xl mx-auto mt-3 px-4 text-center">
+    <a href="{{ route('tutorial.pemakaian') }}" class="inline-flex items-center gap-2 bg-[#16782d] hover:bg-green-800 text-white font-bold py-2.5 px-6 rounded-xl shadow-md transition-all transform hover:-translate-y-0.5 text-xs sm:text-sm">
+        <i class="fas fa-book-open"></i> Buka Tutorial Lengkap Bergambar & Bisa Di-Zoom &rarr;
+    </a>
+</div>
 <!-- Accordion 5 Pertanyaan Pokok Cara Belanja di MyWowin -->
 <div class="max-w-3xl mx-auto mt-6">
   <div class="bg-white shadow-lg rounded-xl divide-y divide-gray-200">

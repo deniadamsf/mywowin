@@ -15,8 +15,8 @@ class HomeController extends Controller
     {
         $hero = Hero::latest()->first(); 
         $kategoriList = Category::all(); // Ambil semua kategori
-        $bundlings = Bundling::all(); // Ambil semua bundling
-        $products = Product::take(6)->get(); // Ambil 6 produk unggulan
+        $bundlings = Bundling::where('is_archived', false)->latest()->get(); // Ambil bundling aktif
+        $products = Product::where('is_archived', false)->latest()->take(6)->get(); // Ambil 6 produk unggulan aktif terbaru
 
         return view('public.index', compact('hero', 'kategoriList', 'bundlings', 'products'));
     }

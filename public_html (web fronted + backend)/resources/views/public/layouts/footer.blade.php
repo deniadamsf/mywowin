@@ -1,12 +1,12 @@
    <section class="bg-gradient-to-r from-green-100 to-green-50 text-gray-200 py-12 px-4 max-w-[1250px] mx-auto rounded-xl">
         <div class="pl-6 pr-6 md:pl-10 md:pr-10">
-            <h1 class="text-lg font-bold text-gray-600 mb-2">
-                My Wowin, Toko Belanja Online Terlengkap Produk WOWIN FOOD
-            </h1>
-            <p class="text-sm text-gray-500 mb-2 text-justify">
-                PT Wowin Purnomo Putera adalah perusahaan yang bergerak di bidang produksi kecap dan bumbu masak dengan merek WOWIN FOOD. Dikenal dengan kualitasnya yang khas dan cita rasa yang autentik, PT Wowin Purnomo Putera telah menjadi pilihan banyak konsumen dalam memenuhi kebutuhan bumbu dapur berkualitas.  
+            <h2 class="text-lg font-bold text-gray-600 mb-2">
+                My Wowin, Toko Belanja Online &amp; Grosir Resmi Produk PT Wowin Purnomo Putera (WOWIN FOOD)
+            </h2>
+            <p class="text-sm text-gray-500 mb-2 text-justify leading-relaxed">
+                PT Wowin Purnomo Putera (WOWIN FOOD) adalah produsen kecap manis, saus sambal, saus tomat, cuka makan, dan bumbu masak yang berlokasi di Trenggalek, Jawa Timur dengan lima lini merek resmi: <strong>Wowin</strong>, <strong>Rajaku</strong>, <strong>Jangkar</strong>, <strong>Cabe Tani</strong>, dan <strong>Raja Tomat</strong>. Seluruh produk diproduksi secara higienis berstandar CPPOB menggunakan ekstraksi kedelai hitam pilihan, gula merah kelapa asli, serta Garam Himalaya untuk lini Wowin, dan telah memiliki izin edar resmi BPOM RI serta sertifikasi Halal.
 
-                My Wowin merupakan toko belanja online resmi yang menyediakan berbagai produk dari WOWIN FOOD, memastikan pelanggan mendapatkan produk asli dengan harga terbaik. Dengan layanan yang cepat dan terpercaya, My Wowin menjadi solusi belanja praktis bagi pecinta kuliner yang ingin menghadirkan rasa autentik dalam setiap masakan.
+                My Wowin merupakan toko belanja online dan pusat grosir resmi langsung dari pabrik yang melayani kebutuhan rumah tangga maupun usaha kuliner, katering, UMKM, dan restoran mulai dari kemasan botol 150ml, botol kaca 192g &amp; 380g, botol plastik 500ml &amp; 625ml, pouch 600g, hingga kemasan jerigen 6,2 kg dan 26 kg.
             </p>
         </div>
     </section>
@@ -20,6 +20,7 @@
                     <ul class="text-sm space-y-2">
                         <li><a href="{{ route('faq') }}" class="hover:text-gray-900">Pertanyaan Umum</a></li>
                         <li><a href="{{ route('howtobuy') }}" class="hover:text-gray-900">Cara Belanja</a></li>
+                        <li><a href="{{ route('tutorial.pemakaian') }}" class="hover:text-gray-900 font-semibold text-[#16782d]">Tutorial Pemakaian</a></li>
                         <li><a href="{{ route('shipping') }}" class="hover:text-gray-900">Pengiriman</a></li>
                         <li><a href="{{ route('faq-member') }}" class="hover:text-gray-900">Membership</a></li>
                         <li><a href="{{ route('transaction') }}" class="hover:text-gray-900">Pembayaran</a></li>

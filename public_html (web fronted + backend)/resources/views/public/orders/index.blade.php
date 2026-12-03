@@ -61,7 +61,7 @@
                     <svg xmlns="http://www.w3.org/2000/svg" class="h-4 w-4 text-gray-500 mt-0.5 flex-shrink-0" fill="none" viewBox="0 0 24 24" stroke="currentColor">
                         <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M8 7V3m8 4V3m-9 8h10M5 21h14a2 2 0 002-2V7a2 2 0 00-2-2H5a2 2 0 00-2 2v12a2 2 0 002 2z" />
                     </svg>
-                    <span class="text-gray-700 text-sm">Kamis, 17 April 2025</span>
+                    <span class="text-gray-700 text-sm">{{ \Carbon\Carbon::now()->translatedFormat('l, d F Y') }}</span>
                 </div>
                 <div class="flex items-start gap-2">
                     <svg xmlns="http://www.w3.org/2000/svg" class="h-4 w-4 text-gray-500 mt-0.5 flex-shrink-0" fill="none" viewBox="0 0 24 24" stroke="currentColor">
@@ -97,7 +97,7 @@
         $itemName = "Produk tidak ditemukan";
     }
 
-    $total = $price * $cart->quantity;
+    $itemSubtotal = $price * $cart->quantity;
 @endphp
 
 
@@ -150,7 +150,7 @@
                     <span class="text-gray-500 text-sm ml-2">Jumlah beli: {{ $cart->quantity }}</span>
                 </div>
                 <p class="text-xs font-semibold text-[#16782d]">
-                    Rp {{ number_format($total, 0, ',', '.') }}
+                    Rp {{ number_format($itemSubtotal, 0, ',', '.') }}
                 </p>
             </div>
         </div>
@@ -185,7 +185,9 @@
                         $userPoints = Auth::user()->total_points ?? 0;
                         $shipping = $shippingCost ?? 0;
                         $shippingDisc = $shippingDiscount ?? 0;
-                        $netShipping = $netShippingCost ?? ($shipping - $shippingDisc);
+                        $netShipping = $netShippingCost ?? max(0, $shipping - $shippingDisc);
+                        $voucherShortfall = (float) ($shippingCalculation['voucher_shortfall'] ?? 0);
+                        $voucherMaxDisc = (float) ($shippingCalculation['voucher_discount_amount'] ?? 4500);
                         $initialTotal = ($subtotal - $discountData['discountAmount']) + $netShipping;
                         $maxPointDiscount = min($userPoints, $initialTotal);
                     @endphp
@@ -194,12 +196,31 @@
                     <!-- Voucher Diskon Ongkir Aktif Banner -->
                     <div class="mb-4 bg-green-50 border border-green-200 rounded-lg p-3">
                         <div class="flex items-center gap-2.5">
-                            <div class="w-7 h-7 rounded-full bg-green-100 flex items-center justify-center text-green-700">
+                            <div class="w-7 h-7 rounded-full bg-green-100 flex items-center justify-center text-green-700 shrink-0">
                                 <i class="fas fa-ticket-alt text-xs"></i>
                             </div>
                             <div>
-                                <span class="text-xs font-bold text-green-900 block">{{ $shippingCalculation['voucher_name'] ?? 'Voucher Diskon Ongkir' }}</span>
-                                <span class="text-xs text-green-700">Diskon Rp {{ number_format($shippingDisc, 0, ',', '.') }} otomatis diterapkan pada ongkir J&T Express</span>
+                                <span class="text-xs font-bold text-green-900 block">{{ $shippingCalculation['voucher_name'] ?? 'Voucher Gratis / Diskon Ongkir' }}</span>
+                                <span class="text-xs text-green-700">
+                                    @if($netShipping == 0)
+                                        Gratis Ongkir (Hemat Rp {{ number_format($shippingDisc, 0, ',', '.') }}) otomatis diterapkan!
+                                    @else
+                                        Potongan Ongkir Rp {{ number_format($shippingDisc, 0, ',', '.') }} otomatis diterapkan pada pengiriman J&T Express.
+                                    @endif
+                                </span>
+                            </div>
+                        </div>
+                    </div>
+                    @elseif($voucherShortfall > 0)
+                    <!-- Info Kurang Belanja untuk Klaim Gratis Ongkir -->
+                    <div class="mb-4 bg-blue-50 border border-blue-200 rounded-lg p-3">
+                        <div class="flex items-center gap-2.5">
+                            <div class="w-7 h-7 rounded-full bg-blue-100 flex items-center justify-center text-blue-700 shrink-0">
+                                <i class="fas fa-shipping-fast text-xs"></i>
+                            </div>
+                            <div>
+                                <span class="text-xs font-bold text-blue-900 block">Promo Subsidi / Gratis Ongkir</span>
+                                <span class="text-xs text-blue-700">Tambah belanja <b>Rp {{ number_format($voucherShortfall, 0, ',', '.') }}</b> lagi untuk mendapatkan potongan ongkir Rp {{ number_format($voucherMaxDisc, 0, ',', '.') }}!</span>
                             </div>
                         </div>
                     </div>
@@ -242,15 +263,22 @@
                         <div class="flex justify-between items-center text-sm">
                             <div>
                                 <span class="text-gray-600 block">Ongkos Kirim (J&T Express EZ)</span>
-                                <span class="text-xs text-gray-400 font-normal">{{ $totalWeightKg ?? 1.0 }} Kg &bull; {{ $shippingCalculation['description'] ?? 'Tarif Flat VIP J&T' }}</span>
+                                <span class="text-xs text-gray-400 font-normal">{{ $totalWeightKg ?? 1.0 }} Kg &bull; {{ $shippingCalculation['description'] ?? 'Tarif VIP J&T Jawara' }}</span>
                             </div>
-                            <span class="text-gray-800 font-medium {{ $shippingDisc > 0 ? 'line-through text-gray-400' : '' }}">Rp {{ number_format($shipping, 0, ',', '.') }}</span>
+                            <div class="text-right shrink-0">
+                                @if($shipping > 0 && $netShipping == 0)
+                                    <span class="line-through text-gray-400 text-xs mr-1">Rp {{ number_format($shipping, 0, ',', '.') }}</span>
+                                    <span class="text-green-700 font-bold">GRATIS</span>
+                                @else
+                                    <span class="text-gray-800 font-medium">Rp {{ number_format($shipping, 0, ',', '.') }}</span>
+                                @endif
+                            </div>
                         </div>
                         @if($shippingDisc > 0)
                         <div class="flex justify-between items-center text-sm text-green-700 font-medium">
                             <div class="flex items-center gap-1.5">
                                 <i class="fas fa-ticket-alt text-xs"></i>
-                                <span>Diskon Ongkir ({{ $shippingCalculation['voucher_code'] ?? 'Voucher' }})</span>
+                                <span>Diskon Ongkir ({{ $shippingCalculation['voucher_code'] ?? 'WOWINONGKIR' }})</span>
                             </div>
                             <span>- Rp {{ number_format($shippingDisc, 0, ',', '.') }}</span>
                         </div>

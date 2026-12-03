@@ -105,6 +105,10 @@
             <!-- Search Box -->
             <div class="relative">
                 <form action="{{ route('superadmin.bundlings.index') }}" method="GET">
+                    <input type="hidden" name="archive" value="{{ $archive ?? 'active' }}">
+                    @if(request('status'))
+                        <input type="hidden" name="status" value="{{ request('status') }}">
+                    @endif
                     <input type="text" name="search" placeholder="Cari bundling..." 
                         value="{{ request('search') }}" 
                         class="pl-10 pr-4 py-2 border border-gray-300 rounded-lg focus:ring-purple-700 focus:border-purple-700 w-64">
@@ -115,30 +119,54 @@
             </div>
         </div>
 
-        <!-- Filter & Add Button -->
-        <div class="flex justify-between mb-4">
-            <div class="flex space-x-2">
+        <!-- Tab Status Arsip, Filter & Add Button -->
+        <div class="flex flex-col md:flex-row md:items-center md:justify-between gap-4 mb-4">
+            <!-- Tabs Menu Status Arsip -->
+            <div class="flex items-center space-x-1.5 bg-gray-100 p-1 rounded-xl">
+                <a href="{{ route('superadmin.bundlings.index', array_merge(request()->except('page'), ['archive' => 'active'])) }}"
+                    class="px-3.5 py-1.5 rounded-lg text-xs font-semibold transition flex items-center {{ ($archive ?? 'active') === 'active' ? 'bg-purple-700 text-white shadow' : 'text-gray-600 hover:text-purple-700' }}">
+                    <i class="fas fa-box-open mr-1.5"></i>
+                    Bundling Aktif
+                    <span class="ml-1.5 px-1.5 py-0.5 rounded-full text-[10px] {{ ($archive ?? 'active') === 'active' ? 'bg-purple-800 text-white' : 'bg-gray-200 text-gray-700' }}">
+                        {{ $countActive ?? 0 }}
+                    </span>
+                </a>
+                <a href="{{ route('superadmin.bundlings.index', array_merge(request()->except('page'), ['archive' => 'archived'])) }}"
+                    class="px-3.5 py-1.5 rounded-lg text-xs font-semibold transition flex items-center {{ ($archive ?? '') === 'archived' ? 'bg-amber-600 text-white shadow' : 'text-gray-600 hover:text-amber-700' }}">
+                    <i class="fas fa-box-archive mr-1.5"></i>
+                    Diarsipkan
+                    <span class="ml-1.5 px-1.5 py-0.5 rounded-full text-[10px] {{ ($archive ?? '') === 'archived' ? 'bg-amber-700 text-white' : 'bg-gray-200 text-gray-700' }}">
+                        {{ $countArchived ?? 0 }}
+                    </span>
+                </a>
+                <a href="{{ route('superadmin.bundlings.index', array_merge(request()->except('page'), ['archive' => 'all'])) }}"
+                    class="px-3.5 py-1.5 rounded-lg text-xs font-semibold transition flex items-center {{ ($archive ?? '') === 'all' ? 'bg-gray-800 text-white shadow' : 'text-gray-600 hover:text-gray-900' }}">
+                    <i class="fas fa-list mr-1.5"></i>
+                    Semua
+                    <span class="ml-1.5 px-1.5 py-0.5 rounded-full text-[10px] {{ ($archive ?? '') === 'all' ? 'bg-gray-700 text-white' : 'bg-gray-200 text-gray-700' }}">
+                        {{ $countAll ?? 0 }}
+                    </span>
+                </a>
+            </div>
+
+            <div class="flex items-center space-x-2">
                 <form action="{{ route('superadmin.bundlings.index') }}" method="GET">
+                    <input type="hidden" name="archive" value="{{ $archive ?? 'active' }}">
                     {{-- Pertahankan pencarian jika ada --}}
                     <input type="hidden" name="search" value="{{ request('search') }}">
             
                     <select name="status" onchange="this.form.submit()"
-                        class="border border-gray-300 rounded-lg px-3 py-2 text-sm focus:ring-purple-700 focus:border-purple-700">
-                        <option value="">Semua Status</option>
+                        class="border border-gray-300 rounded-lg px-3 py-2 text-xs focus:ring-purple-700 focus:border-purple-700 bg-white">
+                        <option value="">Semua Status Waktu</option>
                         <option value="active" {{ request('status') == 'active' ? 'selected' : '' }}>Aktif</option>
                         <option value="upcoming" {{ request('status') == 'upcoming' ? 'selected' : '' }}>Akan Datang</option>
                         <option value="expired" {{ request('status') == 'expired' ? 'selected' : '' }}>Berakhir</option>
                     </select>
                 </form>
-            </div>
-            
-            <div class="flex space-x-2">
-                <a href="{{ route('superadmin.bundlings.create') }}" class="bg-purple-700 text-white px-4 py-2 rounded-lg text-sm hover:bg-[#135e24] transition flex items-center">
+
+                <a href="{{ route('superadmin.bundlings.create') }}" class="bg-purple-700 text-white px-4 py-2 rounded-lg text-xs font-medium hover:bg-[#135e24] transition flex items-center shadow-sm">
                     <i class="fas fa-plus-circle mr-2"></i> Tambah Bundling
                 </a>
-                <!--<a href="#" class="bg-green-700 text-white px-4 py-2 rounded-lg text-sm hover:bg-gray-800 transition flex items-center">-->
-                <!--    <i class="fas fa-file-export mr-2"></i> Export Data-->
-                <!--</a>-->
             </div>
         </div>
 
@@ -195,8 +223,19 @@
                                 </div>
                             </td>
                             <td class="px-6 py-4">
-                                <div class="font-medium text-gray-900">{{ $bundling->nama_bundling }}</div>
-                                <div class="text-xs text-gray-500">
+                                <div class="flex items-center space-x-1.5 flex-wrap gap-y-1">
+                                    <span class="font-medium text-gray-900">{{ $bundling->nama_bundling }}</span>
+                                    @if ($bundling->is_archived)
+                                        <span class="inline-flex items-center bg-amber-100 text-amber-800 text-[10px] font-bold px-1.5 py-0.5 rounded border border-amber-300">
+                                            <i class="fas fa-box-archive mr-1"></i> Diarsipkan
+                                        </span>
+                                    @else
+                                        <span class="inline-flex items-center bg-green-100 text-green-700 text-[10px] font-semibold px-1.5 py-0.5 rounded border border-green-200">
+                                            Aktif
+                                        </span>
+                                    @endif
+                                </div>
+                                <div class="text-xs text-gray-500 mt-1">
                                     <span class="inline-flex items-center px-2 py-0.5 rounded text-xs font-medium bg-purple-100 text-purple-800">
                                         Rp {{ number_format($bundling->price, 0, ',', '.') }}
                                     </span>
@@ -551,11 +590,32 @@
                                         </div>
                                     </div>
                                     
+                                    <!-- Tombol Arsipkan / Pulihkan -->
+                                    @if ($bundling->is_archived)
+                                        <form action="{{ route('superadmin.bundlings.toggle-archive', $bundling->id_bundling) }}" method="POST" class="inline-flex m-0 p-0"
+                                            onsubmit="return confirm('Pulihkan bundling \'{{ addslashes($bundling->nama_bundling) }}\' agar tampil kembali di website publik dan aplikasi mobile?');">
+                                            @csrf
+                                            @method('PATCH')
+                                            <button type="submit" class="px-3 py-1.5 text-xs text-white bg-emerald-600 hover:bg-emerald-700 rounded-md transition flex items-center whitespace-nowrap" title="Pulihkan / Aktifkan kembali bundling">
+                                                <i class="fas fa-undo mr-1"></i> Pulihkan
+                                            </button>
+                                        </form>
+                                    @else
+                                        <form action="{{ route('superadmin.bundlings.toggle-archive', $bundling->id_bundling) }}" method="POST" class="inline-flex m-0 p-0"
+                                            onsubmit="return confirm('Arsipkan bundling \'{{ addslashes($bundling->nama_bundling) }}\'? Produk bundling yang diarsipkan tidak akan muncul di website publik dan aplikasi mobile.');">
+                                            @csrf
+                                            @method('PATCH')
+                                            <button type="submit" class="px-3 py-1.5 text-xs text-white bg-amber-500 hover:bg-amber-600 rounded-md transition flex items-center whitespace-nowrap" title="Arsipkan bundling dari katalog">
+                                                <i class="fas fa-box-archive mr-1"></i> Arsipkan
+                                            </button>
+                                        </form>
+                                    @endif
+
                                     <!-- Tombol Hapus -->
-                                    <form onsubmit="return confirm('Apakah Anda yakin ingin menghapus bundling ini?');" action="{{ route('superadmin.bundlings.destroy', $bundling->id_bundling) }}" method="POST">
+                                    <form onsubmit="return confirm('Apakah Anda yakin ingin menghapus bundling ini?');" action="{{ route('superadmin.bundlings.destroy', $bundling->id_bundling) }}" method="POST" class="inline-flex m-0 p-0">
                                         @csrf
                                         @method('DELETE')
-                                        <button type="submit" class="px-3 py-1.5 text-xs text-white bg-red-500 hover:bg-red-600 rounded-md transition flex items-center">
+                                        <button type="submit" class="px-3 py-1.5 text-xs text-white bg-red-500 hover:bg-red-600 rounded-md transition flex items-center whitespace-nowrap">
                                             <i class="fas fa-trash-alt mr-1"></i> Hapus
                                         </button>
                                     </form>
@@ -591,7 +651,7 @@
         </svg>
         <span class="sr-only">Check icon</span>
     </div>
-    <div class="ms-3 text-sm font-normal">Data berhasil diperbaharui</div>
+    <div class="ms-3 text-sm font-normal">{{ session('success', 'Data berhasil diperbaharui') }}</div>
     <button type="button" id="close-toast" class="ms-auto -mx-1.5 -my-1.5 bg-white text-gray-400 hover:text-gray-900 rounded-lg focus:ring-2 focus:ring-gray-300 p-1.5 hover:bg-gray-100 inline-flex items-center justify-center h-8 w-8" aria-label="Close">
         <span class="sr-only">Close</span>
         <svg class="w-3 h-3" aria-hidden="true" xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 14 14">

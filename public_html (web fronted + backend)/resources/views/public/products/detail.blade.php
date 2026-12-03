@@ -1,65 +1,321 @@
+@php
+    $productUrl = route('products.detail', ['id' => $product->id_product]);
+
+    // Deteksi brand resmi PT Wowin Purnomo Putera (tanpa mengarang brand lain)
+    $detectedBrand = trim((string) ($product->brand ?? ''));
+    if ($detectedBrand === '') {
+        $lowerName = mb_strtolower($product->nama_produk ?? '', 'UTF-8');
+        if (str_contains($lowerName, 'rajaku')) {
+            $detectedBrand = 'Rajaku';
+        } elseif (str_contains($lowerName, 'jangkar')) {
+            $detectedBrand = 'Jangkar';
+        } elseif (str_contains($lowerName, 'cabe tani')) {
+            $detectedBrand = 'Cabe Tani';
+        } elseif (str_contains($lowerName, 'raja tomat')) {
+            $detectedBrand = 'Raja Tomat';
+        } elseif (str_contains($lowerName, 'wowin')) {
+            $detectedBrand = 'Wowin';
+        } else {
+            $detectedBrand = 'Wowin Food';
+        }
+    }
+
+    // Kumpulkan semua URL gambar produk
+    $productImages = [];
+    foreach (($product->images ?? []) as $img) {
+        if (!empty($img->image_url)) {
+            $productImages[] = str_starts_with($img->image_url, 'http')
+                ? $img->image_url
+                : asset('storage/' . $img->image_url);
+        }
+    }
+    if (empty($productImages)) {
+        $productImages[] = asset('images/lg-h.png');
+    }
+    $primaryImage = $productImages[0];
+
+    // Bersihkan HTML pada deskripsi produk menjadi teks polos yang valid untuk JSON-LD & Meta Description
+    $rawHtmlDesc = (string) ($product->rekom_guna ?? '');
+    $spacedDesc = preg_replace('/<\/(p|li|div|h[1-6]|tr)>|<br\s*\/?>/i', '. ', $rawHtmlDesc);
+    $decodedDesc = html_entity_decode(strip_tags($spacedDesc), ENT_QUOTES | ENT_HTML5, 'UTF-8');
+    $cleanDesc = preg_replace('/\x{00A0}+/u', ' ', $decodedDesc);
+    $cleanDesc = preg_replace('/\s+/u', ' ', $cleanDesc);
+    $cleanDesc = preg_replace('/\s+\./', '.', $cleanDesc);
+    $cleanDesc = preg_replace('/(\.\s*){2,}/', '. ', trim($cleanDesc));
+    $cleanDesc = trim($cleanDesc, " .,-;");
+
+    if (mb_strlen($cleanDesc, 'UTF-8') < 25) {
+        $isiInfo = $product->isi_ml ? trim($product->isi_ml . ' ' . ($product->satuan_isi ?? 'ml')) : '';
+        $kartonInfo = ($product->isi_karton ?? 0) > 1 ? ' (kemasan karton isi ' . $product->isi_karton . ' pcs)' : '';
+        $bpomInfo = !empty($product->no_bpom)
+            ? ' Terdaftar resmi BPOM RI (' . $product->no_bpom . ') dan bersertifikat Halal.'
+            : ' Diproduksi higienis berstandar CPPOB dan bersertifikat Halal.';
+        $cleanDesc = $product->nama_produk
+            . ($isiInfo ? ' ukuran ' . $isiInfo : '')
+            . $kartonInfo
+            . ' produksi PT Wowin Purnomo Putera (' . $detectedBrand . ').'
+            . $bpomInfo
+            . ' Tersedia pembelian eceran dan grosir resmi di My Wowin.';
+    }
+
+    $metaDescription = \Illuminate\Support\Str::limit($cleanDesc, 155, '...');
+
+    // Harga Satuan (Pcs) & Karton + Data Google Merchant Listings
+    $hargaKarton = (float) ($product->harga ?? 0);
+    $isiKarton = max((int) ($product->isi_karton ?? 1), 1);
+    $hargaPcs = $isiKarton > 0 ? ($hargaKarton / $isiKarton) : $hargaKarton;
+    $priceValidUntil = now()->addYear()->endOfYear()->format('Y-m-d');
+    $availability = !empty($product->is_archived)
+        ? 'https://schema.org/Discontinued'
+        : 'https://schema.org/InStock';
+
+    $shippingDetails = [
+        '@type' => 'OfferShippingDetails',
+        'shippingRate' => [
+            '@type' => 'MonetaryAmount',
+            'value' => 0,
+            'currency' => 'IDR',
+        ],
+        'shippingDestination' => [
+            '@type' => 'DefinedRegion',
+            'addressCountry' => 'ID',
+        ],
+        'deliveryTime' => [
+            '@type' => 'ShippingDeliveryTime',
+            'handlingTime' => [
+                '@type' => 'QuantitativeValue',
+                'minValue' => 0,
+                'maxValue' => 1,
+                'unitCode' => 'DAY',
+            ],
+            'transitTime' => [
+                '@type' => 'QuantitativeValue',
+                'minValue' => 1,
+                'maxValue' => 5,
+                'unitCode' => 'DAY',
+            ],
+        ],
+    ];
+
+    $returnPolicy = [
+        '@type' => 'MerchantReturnPolicy',
+        'applicableCountry' => 'ID',
+        'returnPolicyCategory' => 'https://schema.org/MerchantReturnFiniteReturnWindow',
+        'merchantReturnDays' => 7,
+        'returnMethod' => 'https://schema.org/ReturnByMail',
+        'returnFees' => 'https://schema.org/FreeReturn',
+    ];
+
+    $offersList = [
+        [
+            '@type' => 'Offer',
+            'name' => $product->nama_produk . ' (Satuan / Pcs)',
+            'sku' => 'WOWIN-PROD-' . $product->id_product . '-PCS',
+            'url' => $productUrl,
+            'priceCurrency' => 'IDR',
+            'price' => (int) round($hargaPcs),
+            'priceValidUntil' => $priceValidUntil,
+            'itemCondition' => 'https://schema.org/NewCondition',
+            'availability' => $availability,
+            'seller' => [
+                '@id' => url('/') . '/#organization',
+            ],
+            'shippingDetails' => $shippingDetails,
+            'hasMerchantReturnPolicy' => $returnPolicy,
+        ],
+    ];
+
+    if ($isiKarton > 1 && (int) round($hargaPcs) !== (int) round($hargaKarton)) {
+        $offersList[] = [
+            '@type' => 'Offer',
+            'name' => $product->nama_produk . ' (1 Karton isi ' . $isiKarton . ' Pcs)',
+            'sku' => 'WOWIN-PROD-' . $product->id_product . '-KARTON',
+            'url' => $productUrl,
+            'priceCurrency' => 'IDR',
+            'price' => (int) round($hargaKarton),
+            'priceValidUntil' => $priceValidUntil,
+            'itemCondition' => 'https://schema.org/NewCondition',
+            'availability' => $availability,
+            'seller' => [
+                '@id' => url('/') . '/#organization',
+            ],
+            'shippingDetails' => $shippingDetails,
+            'hasMerchantReturnPolicy' => $returnPolicy,
+        ];
+    }
+
+    // BreadcrumbList items
+    $breadcrumbItems = [
+        [
+            '@type' => 'ListItem',
+            'position' => 1,
+            'name' => 'Beranda',
+            'item' => url('/'),
+        ],
+        [
+            '@type' => 'ListItem',
+            'position' => 2,
+            'name' => 'Produk',
+            'item' => route('products'),
+        ],
+    ];
+
+    if ($product->category) {
+        $breadcrumbItems[] = [
+            '@type' => 'ListItem',
+            'position' => 3,
+            'name' => $product->category->name,
+            'item' => route('category.show', ['id' => $product->category->id]),
+        ];
+        $breadcrumbItems[] = [
+            '@type' => 'ListItem',
+            'position' => 4,
+            'name' => $product->nama_produk,
+            'item' => $productUrl,
+        ];
+    } else {
+        $breadcrumbItems[] = [
+            '@type' => 'ListItem',
+            'position' => 3,
+            'name' => $product->nama_produk,
+            'item' => $productUrl,
+        ];
+    }
+
+    $productSchema = [
+        '@type' => 'Product',
+        '@id' => $productUrl . '#product',
+        'name' => $product->nama_produk,
+        'image' => $productImages,
+        'description' => $cleanDesc,
+        'sku' => 'WOWIN-PROD-' . $product->id_product,
+        'mpn' => 'WOWIN-' . $product->id_product,
+        'brand' => [
+            '@type' => 'Brand',
+            'name' => $detectedBrand,
+        ],
+        'manufacturer' => [
+            '@id' => url('/') . '/#organization',
+        ],
+        'offers' => count($offersList) === 1 ? $offersList[0] : $offersList,
+    ];
+
+    if ($product->category) {
+        $productSchema['category'] = $product->category->name;
+    }
+    if (!empty($product->formatted_isi)) {
+        $productSchema['size'] = $product->formatted_isi;
+    }
+
+    if (($totalReviews ?? 0) > 0) {
+        $productSchema['aggregateRating'] = [
+            '@type' => 'AggregateRating',
+            'ratingValue' => round((float) ($avgRating ?? 5.0), 1),
+            'reviewCount' => (int) $totalReviews,
+            'bestRating' => 5,
+            'worstRating' => 1,
+        ];
+
+        $reviewSchemaList = [];
+        foreach (($reviews ?? []) as $rev) {
+            $rawUserName = $rev->user?->nama_lengkap ?: ($rev->user?->name ?: ($rev->user?->username ?: 'Pelanggan Wowin'));
+            $authorName = $rev->is_anonymous ? (mb_substr($rawUserName, 0, 1, 'UTF-8') . '***') : $rawUserName;
+
+            $rawKomentar = (string) ($rev->komentar ?? '');
+            $cleanKomentar = trim(preg_replace('/\s+/u', ' ', html_entity_decode(strip_tags($rawKomentar), ENT_QUOTES | ENT_HTML5, 'UTF-8')));
+            if ($cleanKomentar === '') {
+                $cleanKomentar = 'Produk berkualitas dari PT Wowin Purnomo Putera.';
+            }
+
+            $reviewSchemaList[] = [
+                '@type' => 'Review',
+                'author' => [
+                    '@type' => 'Person',
+                    'name' => $authorName,
+                ],
+                'datePublished' => $rev->created_at ? $rev->created_at->format('Y-m-d') : date('Y-m-d'),
+                'reviewRating' => [
+                    '@type' => 'Rating',
+                    'ratingValue' => (int) ($rev->rating ?? 5),
+                    'bestRating' => 5,
+                    'worstRating' => 1,
+                ],
+                'reviewBody' => $cleanKomentar,
+            ];
+        }
+
+        if (!empty($reviewSchemaList)) {
+            $productSchema['review'] = $reviewSchemaList;
+        }
+    }
+
+    $schemaGraph = [
+        '@context' => 'https://schema.org',
+        '@graph' => [
+            [
+                '@type' => 'Organization',
+                '@id' => url('/') . '/#organization',
+                'name' => 'PT Wowin Purnomo Putera',
+                'url' => url('/'),
+                'logo' => [
+                    '@type' => 'ImageObject',
+                    '@id' => url('/') . '/#logo',
+                    'url' => asset('images/lg-h.png'),
+                    'caption' => 'PT Wowin Purnomo Putera',
+                ],
+                'telephone' => '+62-812-1630-1220',
+                'address' => [
+                    '@type' => 'PostalAddress',
+                    'streetAddress' => 'Jl. Raya No.Km 07, Duwet, Ngetal, Pogalan',
+                    'addressLocality' => 'Trenggalek',
+                    'addressRegion' => 'Jawa Timur',
+                    'postalCode' => '66371',
+                    'addressCountry' => 'ID',
+                ],
+                'sameAs' => [
+                    'https://www.instagram.com/wowinfood',
+                    'https://www.tiktok.com/@wowinfood',
+                    'https://shopee.co.id/wowinfood',
+                ],
+            ],
+            [
+                '@type' => 'WebSite',
+                '@id' => url('/') . '/#website',
+                'url' => url('/'),
+                'name' => 'My Wowin',
+                'publisher' => [
+                    '@id' => url('/') . '/#organization',
+                ],
+                'inLanguage' => 'id-ID',
+            ],
+            [
+                '@type' => 'BreadcrumbList',
+                '@id' => $productUrl . '#breadcrumb',
+                'itemListElement' => $breadcrumbItems,
+            ],
+            $productSchema,
+        ],
+    ];
+@endphp
+
 @extends('public.layouts.app')
 
-@section('title', 'WOWINFood')
+@section('title', $product->nama_produk . ' - My Wowin')
+@section('meta_description', $metaDescription)
+@section('canonical_url', $productUrl)
+@section('og_type', 'product')
+@section('meta_image', $primaryImage)
+
+@section('structured_data')
+    {{-- Google SEO Schema.org JSON-LD Structured Data Berstandar Google Rich Results & Merchant Listings --}}
+    <script type="application/ld+json">
+    {!! json_encode($schemaGraph, JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE | JSON_HEX_TAG | JSON_PRETTY_PRINT) !!}
+    </script>
+@endsection
 
 @section('head')
 <link rel="icon" href="{{ asset('images/lg-h.png') }}" type="image/png">
 <meta name="csrf-token" content="{{ csrf_token() }}">
-
-<script src="//unpkg.com/alpinejs" defer></script>
-<meta name="description" content="WOWINFood - {{ $product->nama_produk }}. Temukan berbagai produk berkualitas dengan harga terbaik">
-
-{{-- Google SEO Schema.org JSON-LD Structured Data untuk Rating & Produk --}}
-<script type="application/ld+json">
-{
-  "@context": "https://schema.org/",
-  "@type": "Product",
-  "name": "{{ $product->nama_produk }}",
-  "image": "{{ $product->images->first() ? (str_starts_with($product->images->first()->image_url, 'http') ? $product->images->first()->image_url : asset('storage/' . $product->images->first()->image_url)) : asset('images/lg-h.png') }}",
-  "description": "{{ $product->rekom_guna ?? $product->nama_produk }}",
-  "sku": "WOWIN-PROD-{{ $product->id_product }}",
-  "brand": {
-    "@type": "Brand",
-    "name": "Wowin Food"
-  },
-  "offers": {
-    "@type": "Offer",
-    "priceCurrency": "IDR",
-    "price": "{{ (float)($product->harga ?? 0) }}",
-    "availability": "https://schema.org/InStock",
-    "url": "{{ url()->current() }}"
-  }
-  @if(($totalReviews ?? 0) > 0)
-  ,
-  "aggregateRating": {
-    "@type": "AggregateRating",
-    "ratingValue": "{{ number_format($avgRating ?? 5.0, 1) }}",
-    "reviewCount": "{{ $totalReviews ?? 1 }}",
-    "bestRating": "5",
-    "worstRating": "1"
-  },
-  "review": [
-    @foreach(($reviews ?? []) as $rev)
-    {
-      "@type": "Review",
-      "author": {
-        "@type": "Person",
-        "name": "{{ $rev->is_anonymous ? ($rev->user ? substr($rev->user->name, 0, 1) . '***' : 'Pelanggan Wowin') : ($rev->user ? $rev->user->name : 'Pelanggan Wowin') }}"
-      },
-      "datePublished": "{{ $rev->created_at ? $rev->created_at->format('Y-m-d') : date('Y-m-d') }}",
-      "reviewRating": {
-        "@type": "Rating",
-        "ratingValue": "{{ $rev->rating }}",
-        "bestRating": "5",
-        "worstRating": "1"
-      },
-      "reviewBody": "{{ addslashes($rev->komentar ?? 'Produk sangat memuaskan dan berkualitas.') }}"
-    }@if(!$loop->last),@endif
-    @endforeach
-  ]
-  @endif
-}
-</script>
 
 <style>
     /* Impor Font Poppins */
@@ -76,8 +332,8 @@
 @section('content')
 <!-- Breadcrumb Navigation yang Lebih Elegan -->
 <div class="container mx-auto px-4 py-4">
-    <div class="flex items-center space-x-2 bg-white px-4 py-2 rounded-lg shadow-md w-full max-w-7xl border-l-4 border-[#16782d]">
-        {{-- <a href="/" class="text-gray-600 hover:text-[#16782d] font-medium transition-colors duration-300 flex items-center">
+    <div class="flex items-center flex-wrap gap-2 bg-white px-4 py-2 rounded-lg shadow-md w-full max-w-7xl border-l-4 border-[#16782d]">
+        <a href="{{ url('/') }}" class="text-gray-600 hover:text-[#16782d] font-medium transition-colors duration-300 flex items-center">
             <svg xmlns="http://www.w3.org/2000/svg" class="h-4 w-4 mr-1" fill="none" viewBox="0 0 24 24" stroke="currentColor">
                 <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M3 12l2-2m0 0l7-7 7 7M5 10v10a1 1 0 001 1h3m10-11l2 2m-2-2v10a1 1 0 01-1 1h-3m-6 0a1 1 0 001-1v-4a1 1 0 011-1h2a1 1 0 011 1v4a1 1 0 001 1m-6 0h6" />
             </svg>
@@ -85,13 +341,21 @@
         </a>
         <svg xmlns="http://www.w3.org/2000/svg" class="h-4 w-4 text-gray-400" fill="none" viewBox="0 0 24 24" stroke="currentColor">
             <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 5l7 7-7 7" />
-        </svg> --}}
+        </svg>
         <a href="{{ route('products') }}" class="text-[#16782d] font-semibold flex items-center">
             <svg xmlns="http://www.w3.org/2000/svg" class="h-4 w-4 mr-1" fill="none" viewBox="0 0 24 24" stroke="currentColor">
                 <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M3 3h2l.4 2M7 13h10l4-8H5.4M7 13L5.4 5M7 13l-2.293 2.293c-.63.63-.184 1.707.707 1.707H17m0 0a2 2 0 100 4 2 2 0 000-4zm-8 2a2 2 0 11-4 0 2 2 0 014 0z" />
             </svg>
             Produk
         </a>
+        @if($product->category)
+        <svg xmlns="http://www.w3.org/2000/svg" class="h-4 w-4 text-gray-400" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 5l7 7-7 7" />
+        </svg>
+        <a href="{{ route('category.show', ['id' => $product->category->id]) }}" class="text-gray-600 hover:text-[#16782d] font-medium transition-colors duration-300">
+            {{ $product->category->name }}
+        </a>
+        @endif
         <svg xmlns="http://www.w3.org/2000/svg" class="h-4 w-4 text-gray-400" fill="none" viewBox="0 0 24 24" stroke="currentColor">
             <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 5l7 7-7 7" />
         </svg>
@@ -211,18 +475,31 @@
     <div>
         <h1 class="text-2xl font-bold text-gray-900">{{ $product->nama_produk }}</h1>
         <div class="flex items-center gap-2 mt-2">
-            <div class="flex items-center text-amber-400">
-                @for($i = 1; $i <= 5; $i++)
-                    <svg class="w-4 h-4 {{ $i <= round($avgRating ?? 5) ? 'fill-amber-400 text-amber-400' : 'text-gray-200' }}" viewBox="0 0 20 20" fill="currentColor">
-                        <path d="M9.049 2.927c.3-.921 1.603-.921 1.902 0l1.07 3.292a1 1 0 00.95.69h3.462c.969 0 1.371 1.24.588 1.81l-2.8 2.034a1 1 0 00-.364 1.118l1.07 3.292c.3.921-.755 1.688-1.54 1.118l-2.8-2.034a1 1 0 00-1.175 0l-2.8 2.034c-.784.57-1.838-.197-1.539-1.118l1.07-3.292a1 1 0 00-.364-1.118L2.98 8.72c-.783-.57-.38-1.81.588-1.81h3.461a1 1 0 00.951-.69l1.07-3.292z"/>
-                    </svg>
-                @endfor
-            </div>
-            <span class="text-sm font-bold text-gray-800">{{ number_format($avgRating ?? 5.0, 1) }}</span>
-            <span class="text-xs text-gray-400">•</span>
-            <a href="#reviews-section" class="text-xs text-gray-500 hover:text-[#16782d] underline font-medium">({{ $totalReviews ?? 0 }} Ulasan)</a>
-            <span class="text-xs text-gray-400">•</span>
-            <span class="text-xs text-[#16782d] bg-green-50 px-2 py-0.5 rounded font-semibold">Terverifikasi</span>
+            @if(($totalReviews ?? 0) > 0)
+                <div class="flex items-center text-amber-400">
+                    @for($i = 1; $i <= 5; $i++)
+                        <svg class="w-4 h-4 {{ $i <= round($avgRating) ? 'fill-amber-400 text-amber-400' : 'text-gray-200' }}" viewBox="0 0 20 20" fill="currentColor">
+                            <path d="M9.049 2.927c.3-.921 1.603-.921 1.902 0l1.07 3.292a1 1 0 00.95.69h3.462c.969 0 1.371 1.24.588 1.81l-2.8 2.034a1 1 0 00-.364 1.118l1.07 3.292c.3.921-.755 1.688-1.54 1.118l-2.8-2.034a1 1 0 00-1.175 0l-2.8 2.034c-.784.57-1.838-.197-1.539-1.118l1.07-3.292a1 1 0 00-.364-1.118L2.98 8.72c-.783-.57-.38-1.81.588-1.81h3.461a1 1 0 00.951-.69l1.07-3.292z"/>
+                        </svg>
+                    @endfor
+                </div>
+                <span class="text-sm font-bold text-gray-800">{{ number_format($avgRating, 1) }}</span>
+                <span class="text-xs text-gray-400">•</span>
+                <a href="#reviews-section" class="text-xs text-gray-500 hover:text-[#16782d] underline font-medium">({{ $totalReviews }} Ulasan)</a>
+                <span class="text-xs text-gray-400">•</span>
+                <span class="text-xs text-[#16782d] bg-green-50 px-2 py-0.5 rounded font-semibold">Terverifikasi</span>
+            @else
+                <div class="flex items-center text-gray-200">
+                    @for($i = 1; $i <= 5; $i++)
+                        <svg class="w-4 h-4 text-gray-200" viewBox="0 0 20 20" fill="currentColor">
+                            <path d="M9.049 2.927c.3-.921 1.603-.921 1.902 0l1.07 3.292a1 1 0 00.95.69h3.462c.969 0 1.371 1.24.588 1.81l-2.8 2.034a1 1 0 00-.364 1.118l1.07 3.292c.3.921-.755 1.688-1.54 1.118l-2.8-2.034a1 1 0 00-1.175 0l-2.8 2.034c-.784.57-1.838-.197-1.539-1.118l1.07-3.292a1 1 0 00-.364-1.118L2.98 8.72c-.783-.57-.38-1.81.588-1.81h3.461a1 1 0 00.951-.69l1.07-3.292z"/>
+                        </svg>
+                    @endfor
+                </div>
+                <a href="#reviews-section" class="text-xs text-gray-500 hover:text-[#16782d] underline font-medium">Belum ada ulasan</a>
+                <span class="text-xs text-gray-400">•</span>
+                <span class="text-xs text-[#16782d] bg-green-50 px-2 py-0.5 rounded font-semibold">Produk Resmi</span>
+            @endif
         </div>
         <div class="bg-white rounded-lg border border-gray-200 p-4 my-3 shadow-sm space-y-3">
             <!-- Informasi Brand -->
@@ -230,8 +507,7 @@
                 <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke-width="1.5" stroke="currentColor" class="size-6">
                     <path stroke-linecap="round" stroke-linejoin="round" d="M13.5 21v-7.5a.75.75 0 0 1 .75-.75h3a.75.75 0 0 1 .75.75V21m-4.5 0H2.36m11.14 0H18m0 0h3.64m-1.39 0V9.349M3.75 21V9.349m0 0a3.001 3.001 0 0 0 3.75-.615A2.993 2.993 0 0 0 9.75 9.75c.896 0 1.7-.393 2.25-1.016a2.993 2.993 0 0 0 2.25 1.016c.896 0 1.7-.393 2.25-1.015a3.001 3.001 0 0 0 3.75.614m-16.5 0a3.004 3.004 0 0 1-.621-4.72l1.189-1.19A1.5 1.5 0 0 1 5.378 3h13.243a1.5 1.5 0 0 1 1.06.44l1.19 1.189a3 3 0 0 1-.621 4.72M6.75 18h3.75a.75.75 0 0 0 .75-.75V13.5a.75.75 0 0 0-.75-.75H6.75a.75.75 0 0 0-.75.75v3.75c0 .414.336.75.75.75Z" />
                 </svg>                  
-                <span class="text-gray-500"><b>Brand :</b> PT. Wowin Purnomo Putera </span>
-                <span class="text-blue-500 font-semibold">{{ $product->brand }}</span>
+                <span class="text-gray-500"><b>Brand :</b> <span class="text-blue-600 font-semibold">{{ $detectedBrand }}</span> (PT. Wowin Purnomo Putera)</span>
             </div>
         
             <!-- Garis Putus-putus -->
@@ -395,7 +671,7 @@
             <path d="M3 14h.01" />
             <path d="M3 18h.01" />
         </svg>
-        <p><span class="font-semibold">Isi:</span> {{ $product->isi_ml }} ml</p>
+        <p><span class="font-semibold">Isi Bersih:</span> {{ $product->isi_ml }} {{ $product->satuan_isi ?? 'ml' }}</p>
     </div>
 
     <!-- Isi per Karton -->
@@ -497,12 +773,12 @@
         <!-- Skor Utama -->
         <div class="md:col-span-4 text-center md:border-r md:border-gray-200 md:pr-6">
             <div class="text-5xl font-black text-gray-900 tracking-tight">
-                {{ number_format($avgRating ?? 5.0, 1) }}
+                {{ ($totalReviews ?? 0) > 0 ? number_format($avgRating, 1) : '0.0' }}
                 <span class="text-xl text-gray-400 font-normal">/ 5.0</span>
             </div>
             <div class="flex justify-center items-center gap-1 my-2">
                 @for ($i = 1; $i <= 5; $i++)
-                    <svg class="w-6 h-6 {{ $i <= round($avgRating ?? 5) ? 'text-amber-400 fill-amber-400' : 'text-gray-300' }}" viewBox="0 0 20 20" fill="currentColor">
+                    <svg class="w-6 h-6 {{ $i <= (($totalReviews ?? 0) > 0 ? round($avgRating) : 0) ? 'text-amber-400 fill-amber-400' : 'text-gray-300' }}" viewBox="0 0 20 20" fill="currentColor">
                         <path d="M9.049 2.927c.3-.921 1.603-.921 1.902 0l1.07 3.292a1 1 0 00.95.69h3.462c.969 0 1.371 1.24.588 1.81l-2.8 2.034a1 1 0 00-.364 1.118l1.07 3.292c.3.921-.755 1.688-1.54 1.118l-2.8-2.034a1 1 0 00-1.175 0l-2.8 2.034c-.784.57-1.838-.197-1.539-1.118l1.07-3.292a1 1 0 00-.364-1.118L2.98 8.72c-.783-.57-.38-1.81.588-1.81h3.461a1 1 0 00.951-.69l1.07-3.292z"/>
                     </svg>
                 @endfor
@@ -514,12 +790,11 @@
         <div class="md:col-span-8 space-y-2">
             @php
                 $dist = $ratingDistribution ?? [5 => 0, 4 => 0, 3 => 0, 2 => 0, 1 => 0];
-                $totalCount = max($totalReviews ?? 1, 1);
             @endphp
             @foreach([5, 4, 3, 2, 1] as $star)
                 @php
                     $count = $dist[$star] ?? 0;
-                    $percent = ($totalReviews ?? 0) > 0 ? round(($count / $totalReviews) * 100) : ($star == 5 ? 100 : 0);
+                    $percent = ($totalReviews ?? 0) > 0 ? round(($count / $totalReviews) * 100) : 0;
                 @endphp
                 <div class="flex items-center gap-3 text-xs">
                     <span class="w-12 font-medium text-gray-600 flex items-center gap-1">{{ $star }} <span class="text-amber-500">★</span></span>
@@ -535,15 +810,18 @@
     <!-- Daftar Ulasan Pembeli -->
     <div class="space-y-6 mt-6">
         @forelse(($reviews ?? []) as $rev)
+            @php
+                $revUserName = $rev->user?->nama_lengkap ?: ($rev->user?->name ?: ($rev->user?->username ?: 'Pengguna Wowin'));
+            @endphp
             <div class="p-5 rounded-2xl bg-white border border-gray-100 hover:border-gray-200 transition shadow-sm">
                 <div class="flex items-start justify-between gap-4">
                     <div class="flex items-center gap-3">
                         <div class="w-10 h-10 rounded-full bg-[#16782d]/10 text-[#16782d] font-bold flex items-center justify-center text-sm uppercase">
-                            {{ $rev->is_anonymous ? 'U' : ($rev->user ? substr($rev->user->name, 0, 1) : 'U') }}
+                            {{ $rev->is_anonymous ? 'U' : mb_substr($revUserName, 0, 1, 'UTF-8') }}
                         </div>
                         <div>
                             <div class="font-bold text-gray-900 text-sm flex items-center gap-2">
-                                {{ $rev->is_anonymous ? (substr($rev->user->name ?? 'User', 0, 1) . '***') : ($rev->user->name ?? 'Pengguna Wowin') }}
+                                {{ $rev->is_anonymous ? (mb_substr($revUserName, 0, 1, 'UTF-8') . '***') : $revUserName }}
                                 <span class="bg-green-100 text-green-800 text-[10px] px-2 py-0.5 rounded-full font-semibold">Pembeli Terverifikasi</span>
                             </div>
                             <div class="text-xs text-gray-400 flex items-center gap-2 mt-0.5">

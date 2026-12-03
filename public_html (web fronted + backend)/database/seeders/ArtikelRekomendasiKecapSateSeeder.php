@@ -220,7 +220,7 @@ class ArtikelRekomendasiKecapSateSeeder extends Seeder
 <p>Kecap manis yang cepat berkerak hitam pahit umumnya mengandung kadar pemanis buatan tinggi atau gula pasir berlebih dengan titik karamelisasi rendah. Produk Wowin Food menggunakan gula kelapa murni yang memiliki toleransi panas bara arang lebih stabil sehingga menghasilkan warna cokelat gelap keemasan yang cantik dan harum.</p>
 
 <h3>Apakah kecap manis jerigen Wowin Food aman disimpan lama di warung tenda sate?</h3>
-<p>Sangat aman. Seluruh produk PT Wowin Purnomo Putera diproses secara higienis dengan takaran garam dan pengawet pangan berstandar BPOM RI sehingga memiliki daya simpan hingga 12–24 bulan pada suhu ruang normal, asalkan tutup ulir jerigen selalu ditutup rapat setelah pemakaian.</p>
+<p>Sangat aman. Seluruh produk PT Wowin Purnomo Putera diproses dan dikemas secara higienis sesuai standar CPPOB dan BPOM RI sehingga memiliki daya simpan hingga 12–24 bulan pada suhu ruang normal, asalkan tutup ulir jerigen selalu ditutup rapat setelah pemakaian.</p>
 
 <h3>Bagaimana cara mendapatkan harga grosir distributor untuk pasokan sate rutin mingguan?</h3>
 <p>Anda dapat menghubungi tim customer service resmi kami via WhatsApp untuk mendapatkan daftar harga distributor, skema potongan harga volume order rutin, serta fasilitas pengiriman kargo cepat langsung ke lokasi usaha kuliner Anda.</p>

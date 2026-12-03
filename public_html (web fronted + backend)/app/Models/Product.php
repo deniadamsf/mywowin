@@ -18,6 +18,7 @@ class Product extends Model
     protected $fillable = [
         'nama_produk',
         'isi_ml',
+        'satuan_isi',
         'berat',
         'no_bpom',
         'no_halal',
@@ -25,7 +26,39 @@ class Product extends Model
         'rekom_guna',
         'harga',
         'category_id',
+        'is_archived',
     ];
+
+    protected $casts = [
+        'is_archived' => 'boolean',
+    ];
+
+    protected $appends = [
+        'formatted_isi',
+    ];
+
+    public function getSatuanIsiAttribute($value)
+    {
+        return $value ?: 'ml';
+    }
+
+    public function getFormattedIsiAttribute()
+    {
+        if ($this->isi_ml === null || $this->isi_ml === '') {
+            return '';
+        }
+        return $this->isi_ml . ' ' . ($this->satuan_isi ?: 'ml');
+    }
+
+    public function scopeActive($query)
+    {
+        return $query->where('is_archived', false);
+    }
+
+    public function scopeArchived($query)
+    {
+        return $query->where('is_archived', true);
+    }
 
     // Relasi ke ProductImage (One to Many)
     public function images()

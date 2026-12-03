@@ -14,8 +14,9 @@ class PublicProductController extends Controller
         $query = $request->input('search');
 
         if ($query) {
-            // Pencarian produk berdasarkan nama
-            $products = Product::with('images')
+            // Pencarian produk berdasarkan nama (hanya produk aktif)
+            $products = Product::where('is_archived', false)
+                ->with('images')
                 ->where('nama_produk', 'like', '%' . $query . '%')
                 ->latest()
                 ->get();
@@ -28,18 +29,20 @@ class PublicProductController extends Controller
             return view('public.products.index', compact('products', 'query'));
         }
 
-        // Jika tidak ada pencarian, tampilkan semua produk
-        $products = Product::with('images')->latest()->get();
+        // Jika tidak ada pencarian, tampilkan semua produk aktif
+        $products = Product::where('is_archived', false)->with('images')->latest()->get();
         return view('public.products.index', compact('products'));
     }
 
     public function detail($id)
     {
-        $product = Product::with(['images', 'reviews.user'])->where('id_product', $id)->firstOrFail();
+        $product = Product::with(['images', 'category', 'reviews.user'])->where('id_product', $id)->firstOrFail();
         
         $reviews = $product->reviews()->where('is_hidden', false)->latest()->paginate(10);
         $totalReviews = $product->reviews()->where('is_hidden', false)->count();
-        $avgRating = round($product->reviews()->where('is_hidden', false)->avg('rating') ?: 5.0, 1);
+        $avgRating = $totalReviews > 0
+            ? round((float) $product->reviews()->where('is_hidden', false)->avg('rating'), 1)
+            : 0.0;
         
         $ratingDistribution = [
             5 => $product->reviews()->where('is_hidden', false)->where('rating', 5)->count(),
@@ -54,7 +57,7 @@ class PublicProductController extends Controller
     public function byCategory($id)
 {
     $kategori = Category::findOrFail($id);
-    $produk = Product::where('category_id', $id)->get();
+    $produk = Product::where('is_archived', false)->with('images')->where('category_id', $id)->get();
 
     return view('public.products.by-category', compact('kategori', 'produk'));
 }

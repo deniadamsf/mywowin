@@ -243,18 +243,35 @@
                         @enderror
                     </div>
                     
-                    <!-- Isi Permili -->
+                    <!-- Isi / Ukuran Bersih Produk -->
                     <div class="bg-gray-50 p-4 rounded-xl">
-                        <label for="isi_ml" class="block text-gray-700 font-medium mb-2 flex items-center">
-                            <i class="fas fa-flask text-purple-700 mr-2"></i>
-                            Isi Permili
+                        <label for="isi_ml" class="block text-gray-700 font-medium mb-2 flex items-center justify-between">
+                            <span class="flex items-center">
+                                <i class="fas fa-balance-scale text-purple-700 mr-2"></i>
+                                Isi / Ukuran Produk (Publik)
+                            </span>
+                            <span class="text-xs text-purple-700 font-semibold bg-purple-100 px-2 py-0.5 rounded">Tampil di Web & APK</span>
                         </label>
-                        <div class="relative">
-                            <input type="number" name="isi_ml" id="isi_ml" value="{{ old('isi_ml') }}" required 
-                                class="w-full px-4 py-2 border border-gray-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-purple-700 focus:border-purple-700"/>
-                            <span class="absolute right-3 top-2.5 text-gray-500">ml</span>
+                        <div class="grid grid-cols-1 sm:grid-cols-3 gap-2">
+                            <div class="sm:col-span-2 relative">
+                                <input type="number" name="isi_ml" id="isi_ml" value="{{ old('isi_ml') }}" required placeholder="Contoh: 600"
+                                    class="w-full px-4 py-2 border border-gray-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-purple-700 focus:border-purple-700"/>
+                            </div>
+                            <div>
+                                <select name="satuan_isi" id="satuan_isi" 
+                                    class="w-full px-3 py-2 border border-gray-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-purple-700 focus:border-purple-700 bg-white font-medium text-gray-700">
+                                    <option value="ml" {{ old('satuan_isi', 'ml') == 'ml' ? 'selected' : '' }}>ml (Mililiter)</option>
+                                    <option value="gr" {{ old('satuan_isi') == 'gr' ? 'selected' : '' }}>gr (Gram)</option>
+                                    <option value="kg" {{ old('satuan_isi') == 'kg' ? 'selected' : '' }}>kg (Kilogram)</option>
+                                    <option value="liter" {{ old('satuan_isi') == 'liter' ? 'selected' : '' }}>liter (Liter)</option>
+                                </select>
+                            </div>
                         </div>
+                        <p class="text-xs text-gray-400 mt-1">Pilih <b>ml</b> untuk botol cairan, atau <b>gr</b> untuk kemasan gramasi/pouch/dos.</p>
                         @error('isi_ml')
+                            <div class="text-red-500 text-sm mt-1">{{ $message }}</div>
+                        @enderror
+                        @error('satuan_isi')
                             <div class="text-red-500 text-sm mt-1">{{ $message }}</div>
                         @enderror
                     </div>
