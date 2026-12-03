@@ -35,12 +35,12 @@ class ReviewController extends Controller
             ], 404);
         }
 
-        // Cek status pesanan (harus selesai / completed / lunas / dikirim)
-        $allowedStatuses = ['selesai', 'completed', 'lunas', 'dikirim'];
-        if (!in_array(strtolower($order->status), $allowedStatuses)) {
+        // Cek status pesanan (izinkan paid, shipped, completed, dan alias lokalnya)
+        $allowedStatuses = ['selesai', 'completed', 'lunas', 'dikirim', 'paid', 'shipped'];
+        if (!in_array(strtolower((string) $order->status), $allowedStatuses, true)) {
             return response()->json([
                 'success' => false,
-                'message' => 'Ulasan hanya dapat diberikan setelah pesanan diterima / selesai.',
+                'message' => 'Ulasan hanya dapat diberikan setelah pesanan terkonfirmasi lunas / dikirim / selesai.',
             ], 422);
         }
 
@@ -276,9 +276,12 @@ class ReviewController extends Controller
                 'reviews' => $reviews->map(function ($rev) {
                     $displayName = 'Pengguna Wowin';
                     if ($rev->user) {
-                        $displayName = $rev->is_anonymous
-                            ? Str::mask($rev->user->name, '*', 2, -1)
-                            : $rev->user->name;
+                        $rawName = trim((string) ($rev->user->nama_lengkap ?? $rev->user->username ?? ''));
+                        if ($rawName !== '') {
+                            $displayName = $rev->is_anonymous
+                                ? Str::mask($rawName, '*', 2, -1)
+                                : $rawName;
+                        }
                     }
 
                     return [

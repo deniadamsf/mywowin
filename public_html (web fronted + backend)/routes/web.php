@@ -31,6 +31,7 @@ use App\Http\Controllers\Public\PublicArtikelController;
 use App\Http\Controllers\Public\CityController;
 use App\Http\Controllers\Public\ClaimedRewardController;
 use App\Http\Controllers\Public\AccountDeletionController;
+use App\Http\Controllers\Public\AiDiscoveryController;
 // use App\Http\Controllers\Public\PublicArtikelController;
 use App\Http\Controllers\Superadmin\SuperUsersController;
 use App\Http\Controllers\Superadmin\SuperBranchSettingController;
@@ -52,6 +53,13 @@ use App\Models\ClaimedReward;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Facades\Auth;
+
+// ---------------------- AI DISCOVERY (GEO) & DYNAMIC SITEMAP ----------------------
+Route::get('/llms.txt', [AiDiscoveryController::class, 'llmsTxt'])->name('ai.llms');
+Route::get('/llms-full.txt', [AiDiscoveryController::class, 'llmsFullTxt'])->name('ai.llms.full');
+Route::get('/sitemap.xml', [AiDiscoveryController::class, 'sitemapXml'])->name('sitemap.xml');
+Route::get('/products/{id}.md', [AiDiscoveryController::class, 'productMarkdown'])->whereNumber('id')->name('ai.products.md');
+Route::get('/artikels/{identifier}.md', [AiDiscoveryController::class, 'artikelMarkdown'])->where('identifier', '[A-Za-z0-9\-]+')->name('ai.artikels.md');
 
 // ---------------------- PUBLIC AREA ----------------------
 Route::middleware(['trackvisitor'])->group(function () {
@@ -80,6 +88,14 @@ Route::get('/transaction', [FaqController::class, 'transaction'])->name('transac
 Route::get('/refund', [FaqController::class, 'refund'])->name('refund');
 Route::get('/faq/about', [FaqController::class, 'about'])->name('about');
 
+// Rute Tutorial Pemakaian & Panduan Belanja Lengkap MyWoWin
+Route::get('/tutorial-pemakaian', function () {
+    return view('public.tutorial.index');
+})->name('tutorial.pemakaian');
+Route::get('/tutorial', function () {
+    return redirect()->route('tutorial.pemakaian');
+});
+
 // Rute Pengajuan Penghapusan Akun & Kebijakan Data (Google Play Compliance)
 Route::get('/delete-account', [AccountDeletionController::class, 'show'])->name('account.delete.request');
 Route::post('/delete-account', [AccountDeletionController::class, 'submit'])->name('account.delete.submit');
@@ -105,12 +121,12 @@ Route::get('/category/{id}', [PublicProductController::class, 'byCategory'])->na
 
 
 Route::get('/promo', [PromoController::class, 'index'])->name('promo');
+Route::get('/promo/banner', [PromoController::class, 'index'])->name('promo.banner');
 Route::get('/promo/{id?}', [PromoController::class, 'detail'])->name('promo.detail');
-Route::get('/promo/banner', [PromoController::class, 'banner'])->name('promo.banner');
 
 
 Route::get('/rewards', [ClaimedRewardController::class, 'index'])->name('rewards.index');
-Route::get('/rewards/claim', [ClaimedRewardController::class, 'store'])->name('rewards.store');
+Route::get('/rewards/claim', [ClaimedRewardController::class, 'store'])->name('rewards.store')->middleware('auth');
 
 Route::get('/members', function () {
     return view('public.members.member');
@@ -130,27 +146,22 @@ Route::middleware(['auth', 'is_admin'])->group(function () {
     Route::delete('/cities/{id}', [CityController::class, 'destroy']); // Hapus kota (Admin only)
 });
 
-Route::get('/orders', [OrderController::class, 'index'])->name('public.orders.index');
-Route::post('/orders', [OrderController::class, 'store'])->name('public.orders.store');
-Route::get('/orders/{id}', [OrderController::class, 'show'])->name('orders.show');
-Route::delete('/orders/{id}', [OrderController::class, 'destroy'])->name('orders.destroy');
-Route::get('/orders/create', [OrderController::class, 'create'])->name('public.orders.create');
-Route::get('/orders/{id}/edit', [OrderController::class, 'edit'])->name('orders.edit');
-Route::get('order/{orderId}/download-receipt', [TrackingController::class, 'downloadReceipt'])->name('order.download-receipt');
-// Route "Beli Langsung"
-// Route::get('/beli/{id}', function ($id) {
-//     session(['quick_order' => $id]);
-//     return redirect()->route('public.orders.index');
-// })->name('quick.buy');
-// Route untuk quick buy
-Route::get('/quick-buy/{productId}', [OrderController::class, 'quickBuy'])->name('quick.buy');
+Route::middleware(['auth'])->group(function () {
+    Route::get('/orders', [OrderController::class, 'index'])->name('public.orders.index');
+    Route::post('/orders', [OrderController::class, 'store'])->name('public.orders.store');
+    Route::get('/orders/create', [OrderController::class, 'create'])->name('public.orders.create');
+    Route::get('/orders/{id}', [OrderController::class, 'show'])->name('orders.show');
+    Route::delete('/orders/{id}', [OrderController::class, 'destroy'])->name('orders.destroy');
+    Route::get('/orders/{id}/edit', [OrderController::class, 'edit'])->name('orders.edit');
+    Route::get('order/{orderId}/download-receipt', [TrackingController::class, 'downloadReceipt'])->name('order.download-receipt');
+    Route::get('/quick-buy/{productId}', [OrderController::class, 'quickBuy'])->name('quick.buy');
 
-
-Route::get('/trackings', [TrackingController::class, 'index'])->name('public.trackings.index');
-Route::get('/trackings/{id}', [TrackingController::class, 'show'])->name('public.trackings.show');
-Route::get('/trackings/{id}/live', [TrackingController::class, 'liveTracking'])->name('public.trackings.live');
-Route::post('/trackings/{id}/upload-proof', [TrackingController::class, 'uploadProof'])->name('public.trackings.upload-proof')->middleware('auth');
-Route::get('/nota/{id}', [TrackingController::class, 'showNota'])->name('public.trackings.nota');
+    Route::get('/trackings', [TrackingController::class, 'index'])->name('public.trackings.index');
+    Route::get('/trackings/{id}', [TrackingController::class, 'show'])->name('public.trackings.show');
+    Route::get('/trackings/{id}/live', [TrackingController::class, 'liveTracking'])->name('public.trackings.live');
+    Route::post('/trackings/{id}/upload-proof', [TrackingController::class, 'uploadProof'])->name('public.trackings.upload-proof');
+    Route::get('/nota/{id}', [TrackingController::class, 'showNota'])->name('public.trackings.nota');
+});
 
 
 
@@ -261,6 +272,7 @@ Route::prefix('admin')->name('admin.')->middleware(['auth', 'is_admin'])->group(
 
 
     // Kelola Product
+    Route::patch('/products/{id}/toggle-archive', [ProductController::class, 'toggleArchive'])->name('products.toggle-archive');
     Route::resource('products', ProductController::class);
     
 
@@ -269,6 +281,7 @@ Route::prefix('admin')->name('admin.')->middleware(['auth', 'is_admin'])->group(
     Route::resource('memberships', AdminMembershipController::class);
     Route::get('/users/master-member', [UserController::class, 'masterMember'])->name('users.master-member');
 
+    Route::patch('/bundlings/{id}/toggle-archive', [BundlingController::class, 'toggleArchive'])->name('bundlings.toggle-archive');
     Route::resource('bundlings', BundlingController::class);
 
     // Kelola Ulasan Cabang
@@ -307,8 +320,10 @@ Route::prefix('superadmin')->name('superadmin.')->middleware(['auth', 'role.supe
     // REWARD
     Route::resource('rewards', SuperRewardsController::class);
     // bundling
+    Route::patch('/bundlings/{id}/toggle-archive', [SuperBundlingController::class, 'toggleArchive'])->name('bundlings.toggle-archive');
     Route::resource('bundlings', SuperBundlingController::class);
     // product
+    Route::patch('/products/{id}/toggle-archive', [SuperProductController::class, 'toggleArchive'])->name('products.toggle-archive');
     Route::resource('products', SuperProductController::class);
     
 // artikel
@@ -325,8 +340,24 @@ Route::delete('/superadmin/artikels/{artikel}/hapus-foto', [SuperArtikelControll
     // branch setting
     // Di web.php
     Route::resource('branch-settings', SuperBranchSettingController::class)->only(['index', 'store']);
+    // Route Rekap Transaksi Excel & Operasional (Sebelum resource orders)
+    Route::get('orders/rekap', [SuperOrderController::class, 'rekap'])->name('orders.rekap');
+    Route::get('orders/export-rekap-excel', [SuperOrderController::class, 'exportRekapExcel'])->name('orders.exportRekapExcel');
+    Route::get('orders/export-excel', [SuperOrderController::class, 'exportExcel'])->name('orders.exportExcel');
+    Route::get('orders/export-pdf', [SuperOrderController::class, 'exportPdf'])->name('orders.exportPdf');
+    Route::post('orders/bulk-jnt-generate', [SuperOrderController::class, 'bulkGenerateJntAwb'])->name('orders.bulk-jnt-generate');
+    Route::match(['get', 'post'], 'orders/bulk-jnt-label', [SuperOrderController::class, 'bulkPrintShippingLabel'])->name('orders.bulk-jnt-label');
+    Route::post('orders/cleanup-proofs', [SuperOrderController::class, 'cleanupOldProofs'])->name('orders.cleanup-proofs');
+
     // orders
     Route::resource('orders', SuperOrderController::class);
+    Route::get('orders/{order}/print-invoice', [SuperOrderController::class, 'printInvoice'])->name('orders.print-invoice');
+    Route::post('orders/{id}/jnt-generate', [SuperOrderController::class, 'generateJntAwb'])->name('orders.jnt-generate');
+    Route::post('orders/{id}/jnt-cancel', [SuperOrderController::class, 'cancelJntAwb'])->name('orders.jnt-cancel');
+    Route::get('orders/{id}/jnt-label', [SuperOrderController::class, 'printShippingLabel'])->name('orders.jnt-label');
+    Route::post('orders/{id}/confirm-payment', [SuperOrderController::class, 'confirmPayment'])->name('orders.confirm-payment');
+    Route::post('orders/{id}/reject-payment', [SuperOrderController::class, 'rejectPayment'])->name('orders.reject-payment');
+
      //settings
      Route::resource('settings', SuperSettingController::class);
 
@@ -334,21 +365,6 @@ Route::delete('/superadmin/artikels/{artikel}/hapus-foto', [SuperArtikelControll
     Route::resource('categories', SuperCategoryController::class);
     
     Route::get('/rekap-retur', [RekapReturController::class, 'index'])->name('rekap.retur');
-
-    // Route Operasional J&T Express Masal (Bulk)
-    Route::post('orders/bulk-jnt-generate', [SuperOrderController::class, 'bulkGenerateJntAwb'])->name('orders.bulk-jnt-generate');
-    Route::match(['get', 'post'], 'orders/bulk-jnt-label', [SuperOrderController::class, 'bulkPrintShippingLabel'])->name('orders.bulk-jnt-label');
-
-    // Route tambahan untuk export PDF
-    Route::get('orders/export-pdf', [SuperOrderController::class, 'exportPdf'])->name('orders.exportPdf');
-    Route::get('orders/{order}/print-invoice', [SuperOrderController::class, 'printInvoice'])->name('orders.print-invoice');
-    Route::get('orders/export-excel', [SuperOrderController::class, 'exportExcel'])->name('orders.exportExcel');
-    Route::post('orders/{id}/jnt-generate', [SuperOrderController::class, 'generateJntAwb'])->name('orders.jnt-generate');
-    Route::post('orders/{id}/jnt-cancel', [SuperOrderController::class, 'cancelJntAwb'])->name('orders.jnt-cancel');
-    Route::get('orders/{id}/jnt-label', [SuperOrderController::class, 'printShippingLabel'])->name('orders.jnt-label');
-    Route::post('orders/{id}/confirm-payment', [SuperOrderController::class, 'confirmPayment'])->name('orders.confirm-payment');
-    Route::post('orders/{id}/reject-payment', [SuperOrderController::class, 'rejectPayment'])->name('orders.reject-payment');
-    Route::post('orders/cleanup-proofs', [SuperOrderController::class, 'cleanupOldProofs'])->name('orders.cleanup-proofs');
     
     // BENAR (Hapus duplikasi)
     Route::get('/users/{user}/upgrade', [SuperUsersController::class, 'showUpgradeForm'])->name('users.upgrade.form');
@@ -385,4 +401,4 @@ Route::get('/setup-acc-member', function () {
         return 'Sukses! Kolom status_acc berhasil ditambahkan ke tabel memberships.';
     }
     return 'Aman! Kolom status_acc sudah ada di database.';
-});
+})->middleware(['auth', 'role.super_admin']);

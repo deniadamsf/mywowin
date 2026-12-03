@@ -337,17 +337,17 @@
                         <div class="text-[10px] md:text-xs text-red-700 font-bold bg-red-50 px-2.5 py-1 rounded-lg border border-red-200 flex items-center gap-1">
                             <i class="ri-close-circle-line"></i> Dibatalkan
                         </div>
-                    @elseif($payStatus === 'paid' || $order->status === 'paid' || $order->status === 'completed')
+                    @elseif($payStatus === 'paid' || $order->status === 'paid' || $order->status === 'completed' || $order->status === 'shipped')
                         <div class="text-[10px] md:text-xs text-green-700 font-bold bg-green-50 px-2.5 py-1 rounded-lg border border-green-200 shadow-2xs flex items-center gap-1">
                             <i class="ri-checkbox-circle-fill"></i> Sudah Dibayar
-                        </div>
-                    @elseif($payStatus === 'waiting_confirmation' || ($hasProof && $payStatus !== 'rejected'))
-                        <div class="text-[10px] md:text-xs text-blue-700 font-bold bg-blue-50 px-2.5 py-1 rounded-lg border border-blue-200 shadow-2xs flex items-center gap-1">
-                            <i class="ri-time-line"></i> Menunggu Verifikasi Admin
                         </div>
                     @elseif($payStatus === 'rejected')
                         <div class="text-[10px] md:text-xs text-red-700 font-bold bg-red-50 px-2.5 py-1 rounded-lg border border-red-200 shadow-2xs flex items-center gap-1">
                             <i class="ri-error-warning-fill"></i> Bukti Ditolak
+                        </div>
+                    @elseif($payStatus === 'waiting_confirmation' || ($hasProof && !in_array($payStatus, ['rejected', 'expired', 'canceled'])))
+                        <div class="text-[10px] md:text-xs text-blue-700 font-bold bg-blue-50 px-2.5 py-1 rounded-lg border border-blue-200 shadow-2xs flex items-center gap-1">
+                            <i class="ri-time-line"></i> Menunggu Verifikasi Admin
                         </div>
                     @else
                         <div class="text-[10px] md:text-xs text-amber-700 font-bold bg-amber-50 px-2.5 py-1 rounded-lg border border-amber-200 shadow-2xs flex items-center gap-1">
@@ -394,6 +394,38 @@
                 </div>
             </div>
             @endforeach
+
+            {{-- Baris Ongkos Kirim & Diskon Ongkir J&T --}}
+            @php
+                $cardShipGross = (float) ($order->shipping_cost ?? 0);
+                $cardShipDisc = (float) ($order->shipping_discount ?? 0);
+                $cardShipNet = max(0, $cardShipGross - $cardShipDisc);
+                $cardWeightKg = (float) ($order->total_weight_kg ?? 1);
+            @endphp
+            @if($cardShipGross > 0)
+                <div class="px-4 py-2 bg-emerald-50/60 border-t border-emerald-100 flex flex-wrap items-center justify-between gap-2">
+                    <div class="flex items-center gap-2 text-emerald-800 text-[11px] font-semibold">
+                        <i class="ri-truck-line text-sm"></i>
+                        <span>Ongkir {{ $order->shipping_courier ?? 'J&T Express' }} ({{ number_format($cardWeightKg, ($cardWeightKg == floor($cardWeightKg) ? 0 : 1), ',', '.') }} Kg)</span>
+                        @if($cardShipDisc > 0)
+                            <span class="px-1.5 py-0.5 bg-emerald-100 text-emerald-800 rounded text-[10px] font-bold">
+                                Voucher -Rp{{ number_format($cardShipDisc, 0, ',', '.') }}
+                            </span>
+                        @endif
+                    </div>
+                    <div class="text-right text-xs">
+                        @if($cardShipNet == 0)
+                            <span class="text-gray-400 line-through text-[11px] mr-1">Rp{{ number_format($cardShipGross, 0, ',', '.') }}</span>
+                            <span class="text-emerald-700 font-extrabold">GRATIS (Rp0)</span>
+                        @elseif($cardShipDisc > 0)
+                            <span class="text-gray-400 line-through text-[11px] mr-1">Rp{{ number_format($cardShipGross, 0, ',', '.') }}</span>
+                            <span class="text-gray-800 font-bold">Rp{{ number_format($cardShipNet, 0, ',', '.') }}</span>
+                        @else
+                            <span class="text-gray-800 font-bold">Rp{{ number_format($cardShipGross, 0, ',', '.') }}</span>
+                        @endif
+                    </div>
+                </div>
+            @endif
 
             {{-- Baris Potongan Poin --}}
             @if(($order->potongan_poin ?? 0) > 0)
@@ -564,7 +596,7 @@
         </a>
 
         {{-- Tombol Unggah Bukti di Footer jika Transfer & Belum Terverifikasi --}}
-        @if($isTransfer && ($payStatus === 'pending' || $payStatus === 'rejected'))
+        @if($order->status !== 'canceled' && $isTransfer && ($payStatus === 'pending' || $payStatus === 'rejected'))
             <button type="button" 
                     onclick="openUploadModal({{ $order->id }}, '{{ $order->invoice_number }}', {{ $order->total - ($order->total_potongan_retur ?? 0) }})"
                     class="h-9 px-3.5 bg-[#16782d] hover:bg-green-800 text-white rounded-xl text-xs font-bold shadow-2xs transition flex items-center gap-1.5 cursor-pointer">

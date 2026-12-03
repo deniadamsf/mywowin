@@ -135,9 +135,25 @@ class _AddressPickerBottomSheetState extends State<AddressPickerBottomSheet> {
       }
     }
 
-    // Masukkan teks lama ke detail jalan jika belum diubah
+    // Masukkan hanya bagian detail jalan (tanpa mengulang Desa/Kec/Kab/Prov/Kodepos yang sudah dipilih)
     if (_detailJalanController.text.isEmpty) {
-      _detailJalanController.text = address;
+      String streetOnly = address.trim();
+      final regionCutoff = RegExp(
+        r',\s*(?:ds\s*/\s*kel\.?|ds\.?|desa|kel\.?|kelurahan|kec\.?|kecamatan|kab\.?|kabupaten|kota)\b',
+        caseSensitive: false,
+      ).firstMatch(streetOnly);
+      if (regionCutoff != null) {
+        streetOnly = streetOnly.substring(0, regionCutoff.start).trim();
+      }
+      _detailJalanController.text = streetOnly;
+    }
+
+    // Ekstrak kode pos 5 digit di bagian akhir alamat jika ada
+    if (_kodePosController.text.isEmpty) {
+      final zipMatch = RegExp(r'\b(\d{5})\s*$').firstMatch(address.trim());
+      if (zipMatch != null) {
+        _kodePosController.text = zipMatch.group(1) ?? '';
+      }
     }
   }
 

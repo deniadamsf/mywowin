@@ -8,6 +8,7 @@ use App\Models\OrderItem;
 use App\Models\Cart;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Storage;
 use Carbon\Carbon;
 use Illuminate\Support\Str;
@@ -52,6 +53,16 @@ class OrderController extends Controller
         if ($cartItems->isEmpty()) {
             return response()->json(['status' => 'error', 'message' => 'Keranjang Anda kosong.'], 400);
         }
+
+        // Cek apakah ada promo bundling di keranjang yang sudah diarsipkan
+        foreach ($cartItems as $item) {
+            if ($item->bundling && $item->bundling->is_archived) {
+                return response()->json([
+                    'status' => 'error',
+                    'message' => "Promo bundling '{$item->bundling->nama_bundling}' sudah diarsipkan dan tidak tersedia. Silakan hapus dari keranjang terlebih dahulu.",
+                ], 422);
+            }
+        }
     
         // Hitung Subtotal Awal
         $subtotal = $cartItems->sum(function ($item) {
@@ -71,71 +82,86 @@ class OrderController extends Controller
         $totalWeightKg = \App\Services\JntService::calculateCartWeight($cartItems);
 
         // Hitung estimasi ongkir J&T Express & evaluasi Voucher Diskon Ongkir
-        $shippingCalculation = \App\Services\JntService::calculateShippingCost($totalWeightKg, $alamatPengiriman, $subtotal);
+        $shippingCalculation = \App\Services\JntService::calculateShippingCost($totalWeightKg, $alamatPengiriman, $subtotal, $user->kantor_cabang);
         $shippingCost = (float) ($shippingCalculation['shipping_cost'] ?? 0);
         $shippingDiscount = (float) ($shippingCalculation['shipping_discount'] ?? 0);
         $netShippingCost = (float) ($shippingCalculation['net_shipping_cost'] ?? $shippingCost);
         $voucherCode = $shippingCalculation['voucher_code'] ?? null;
 
-        // Hitung Potongan Poin Loyalitas (1 Poin = Rp 1)
-        $pointsUsed = 0;
-        $potonganPoin = 0;
-        $totalBeforePoints = $totalAfterDiscount + $netShippingCost;
-        if ($request->boolean('use_points') && ($user->total_points ?? 0) > 0) {
-            $pointsUsed = min((int)$user->total_points, (int)floor($totalBeforePoints));
-            $potonganPoin = (float)$pointsUsed;
-            $user->decrement('total_points', $pointsUsed);
-        }
-        $total = max(0, $totalBeforePoints - $potonganPoin);
-
-        // Buat Invoice & Simpan Order
-        $invoiceNumber = 'INV-' . strtoupper(uniqid());
-        
-        $order = Order::create([
-            'user_id' => $user->id,
-            'invoice_number' => $invoiceNumber,
-            'total' => $total,
-            'points_used' => $pointsUsed,
-            'potongan_poin' => $potonganPoin,
-            'shipping_courier' => 'J&T Express (EZ)',
-            'total_weight_kg' => $totalWeightKg,
-            'shipping_cost' => $shippingCost,
-            'shipping_discount' => $shippingDiscount,
-            'voucher_code' => $voucherCode,
-            'shipping_zone' => $shippingCalculation['zone'] ?? 'jatim_madura',
-            'shipping_status' => 'Menunggu Diproses',
-            'status' => 'pending',
-            'payment_method' => $request->metode_pembayaran,
-            'payment_status' => 'pending',
-            'payment_deadline' => ($request->metode_pembayaran === 'transfer') ? Carbon::now()->addHours(24) : null,
-            'alamat' => $alamatPengiriman,
-            'catatan' => $request->catatan,
-            'paid_amount' => $total,
-        ]);
-    
-        // Pindahkan dari Keranjang ke Order Items
-        foreach ($cartItems as $cart) {
-            if ($cart->bundling) {
-                OrderItem::create([
-                    'order_id'     => $order->id,
-                    'bundling_id'  => $cart->bundling->id_bundling,
-                    'product_name' => 'Bundling: ' . $cart->bundling->nama_bundling,
-                    'quantity'     => $cart->quantity,
-                    'price'        => $cart->bundling->price ?? 0,
-                ]);
-            } elseif ($cart->product) {
-                OrderItem::create([
-                    'order_id'     => $order->id,
-                    'product_id'   => $cart->product->id_product,
-                    'product_name' => $cart->product->nama_produk . ' (' . Str::ucfirst($cart->unit) . ')',
-                    'quantity'     => $cart->quantity,
-                    'price'        => $cart->price,
-                ]);
+        // Hitung Potongan Poin Loyalitas (1 Poin = Rp 1) & Simpan Order secara atomik
+        $order = DB::transaction(function () use (
+            $request,
+            $user,
+            $cartItems,
+            $totalAfterDiscount,
+            $totalWeightKg,
+            $shippingCost,
+            $shippingDiscount,
+            $netShippingCost,
+            $voucherCode,
+            $alamatPengiriman
+        ) {
+            $lockedUser = \App\Models\User::where('id', $user->id)->lockForUpdate()->first();
+            $pointsUsed = 0;
+            $potonganPoin = 0;
+            $totalBeforePoints = $totalAfterDiscount + $netShippingCost;
+            if ($request->boolean('use_points') && ($lockedUser->total_points ?? 0) > 0) {
+                $pointsUsed = min((int) $lockedUser->total_points, (int) floor($totalBeforePoints));
+                $potonganPoin = (float) $pointsUsed;
+                $lockedUser->decrement('total_points', $pointsUsed);
             }
-        }
+            $total = max(0, $totalBeforePoints - $potonganPoin);
 
-        // Hapus Keranjang
-        $user->cart()->delete();
+            // Buat Invoice & Simpan Order
+            $invoiceNumber = 'INV-' . strtoupper(uniqid());
+
+            $order = Order::create([
+                'user_id' => $lockedUser->id,
+                'invoice_number' => $invoiceNumber,
+                'total' => $total,
+                'points_used' => $pointsUsed,
+                'potongan_poin' => $potonganPoin,
+                'shipping_courier' => 'J&T Express (EZ)',
+                'total_weight_kg' => $totalWeightKg,
+                'shipping_cost' => $shippingCost,
+                'shipping_discount' => $shippingDiscount,
+                'voucher_code' => $voucherCode,
+                'shipping_status' => 'Menunggu Diproses',
+                'status' => 'pending',
+                'payment_method' => $request->metode_pembayaran,
+                'payment_status' => 'pending',
+                'payment_deadline' => ($request->metode_pembayaran === 'transfer') ? Carbon::now()->addHours(24) : null,
+                'alamat' => $alamatPengiriman,
+                'catatan' => $request->catatan,
+                'paid_amount' => $total,
+            ]);
+
+            // Pindahkan dari Keranjang ke Order Items
+            foreach ($cartItems as $cart) {
+                if ($cart->bundling) {
+                    OrderItem::create([
+                        'order_id'     => $order->id,
+                        'bundling_id'  => $cart->bundling->id_bundling,
+                        'product_name' => 'Bundling: ' . $cart->bundling->nama_bundling,
+                        'quantity'     => $cart->quantity,
+                        'price'        => $cart->bundling->price ?? 0,
+                    ]);
+                } elseif ($cart->product) {
+                    OrderItem::create([
+                        'order_id'     => $order->id,
+                        'product_id'   => $cart->product->id_product,
+                        'product_name' => $cart->product->nama_produk . ' (' . Str::ucfirst($cart->unit) . ')',
+                        'quantity'     => $cart->quantity,
+                        'price'        => $cart->price,
+                    ]);
+                }
+            }
+
+            // Hapus Keranjang
+            $lockedUser->cart()->delete();
+
+            return $order;
+        });
 
         $order->load(['orderItems.product.images', 'orderItems.bundling']);
     
@@ -190,9 +216,12 @@ class OrderController extends Controller
         $order = Order::where('user_id', $user->id)->findOrFail($id);
 
         if ($order->status === 'canceled') {
+            $cancelMsg = ($order->payment_status === 'expired')
+                ? 'Pesanan telah dibatalkan otomatis karena bukti transfer belum diunggah dalam 24 jam.'
+                : 'Pesanan ini telah dibatalkan.';
             return response()->json([
                 'status'  => 'error',
-                'message' => 'Pesanan telah dibatalkan karena melewati batas waktu 24 jam.',
+                'message' => $cancelMsg,
             ], 400);
         }
 
@@ -203,16 +232,27 @@ class OrderController extends Controller
             ], 400);
         }
 
-        // Cek apakah sudah melewati payment_deadline
-        if ($order->payment_deadline && Carbon::now()->isAfter($order->payment_deadline)) {
-            $order->update([
-                'status'         => 'canceled',
-                'payment_status' => 'expired',
-                'shipping_status'=> 'Dibatalkan Otomatis',
-            ]);
-            if ($order->points_used > 0) {
-                $user->increment('total_points', $order->points_used);
-            }
+        // Cek batas waktu 24 jam HANYA jika bukti transfer belum pernah diunggah sebelumnya.
+        // Jika user mengganti/mengunggah ulang bukti (waiting_confirmation / rejected), tetap diizinkan.
+        $hasExistingProof = !empty($order->bukti_transfer) || in_array($order->payment_status, ['waiting_confirmation', 'rejected'], true);
+        if (!$hasExistingProof && $order->payment_deadline && Carbon::now()->isAfter($order->payment_deadline)) {
+            DB::transaction(function () use ($order, $user) {
+                $lockedOrder = Order::where('id', $order->id)->lockForUpdate()->first();
+                if ($lockedOrder && $lockedOrder->status === 'pending' && empty($lockedOrder->bukti_transfer)) {
+                    if ($lockedOrder->points_used > 0) {
+                        $lockedUser = \App\Models\User::where('id', $user->id)->lockForUpdate()->first();
+                        if ($lockedUser) {
+                            $lockedUser->increment('total_points', $lockedOrder->points_used);
+                        }
+                    }
+                    $lockedOrder->update([
+                        'status'          => 'canceled',
+                        'payment_status'  => 'expired',
+                        'shipping_status' => 'Dibatalkan Otomatis',
+                        'catatan'         => trim(($lockedOrder->catatan ? $lockedOrder->catatan . "\n" : '') . '[Sistem: Pesanan dibatalkan otomatis karena bukti transfer belum diunggah dalam 24 jam.]'),
+                    ]);
+                }
+            });
 
             return response()->json([
                 'status'  => 'error',

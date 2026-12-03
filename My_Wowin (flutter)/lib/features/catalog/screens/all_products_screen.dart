@@ -231,9 +231,15 @@ class _AllProductsScreenState extends ConsumerState<AllProductsScreen> {
                       decoration: BoxDecoration(color: Colors.orange[50], borderRadius: BorderRadius.circular(4)),
                       child: Text(namaKategori.toUpperCase(), style: TextStyle(color: Colors.orange[800], fontSize: 8, fontWeight: FontWeight.bold)),
                     ),
-                    const SizedBox(height: 6),
                     Text(product['nama_produk'] ?? 'Tanpa Nama', maxLines: 2, overflow: TextOverflow.ellipsis, style: const TextStyle(fontSize: 13, height: 1.2, fontWeight: FontWeight.w500)),
-                    const SizedBox(height: 8),
+                    if (product['isi_ml'] != null && product['isi_ml'].toString().isNotEmpty) ...[
+                      const SizedBox(height: 2),
+                      Text(
+                        '${product['isi_ml']} ${(product['satuan_isi'] ?? 'ml')}',
+                        style: TextStyle(color: Colors.grey[600], fontSize: 11, fontWeight: FontWeight.w500),
+                      ),
+                    ],
+                    const SizedBox(height: 6),
                     Text(_currency.format(currentPrice), style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 15, color: wowinGreen)),
                     Text(priceLabel, style: TextStyle(color: Colors.grey[500], fontSize: 10)),
                     const SizedBox(height: 12),
@@ -260,49 +266,76 @@ class _AllProductsScreenState extends ConsumerState<AllProductsScreen> {
   }
 
   void _showFilterBottomSheet(BuildContext context) {
+    final catalogData = ref.read(catalogProvider).asData?.value;
+    final dynamic rawCategories = catalogData?['categories'];
+    final List<String> categoryOptions = ['Semua Kategori'];
+    if (rawCategories is List && rawCategories.isNotEmpty) {
+      for (final cat in rawCategories) {
+        final name = (cat is Map ? cat['name'] : cat)?.toString().trim() ?? '';
+        if (name.isNotEmpty && !categoryOptions.contains(name)) {
+          categoryOptions.add(name);
+        }
+      }
+    } else {
+      categoryOptions.addAll(['KM Rajaku', 'KM Jangkar', 'KM WOWIN', 'Saos Sambal', 'Saos Tomat', 'Cuka']);
+    }
+
+    String tempSelectedCategory = _activeCategory;
+
     showModalBottomSheet(
       context: context,
       shape: const RoundedRectangleBorder(borderRadius: BorderRadius.vertical(top: Radius.circular(20))),
-      builder: (BuildContext context) {
-        return Container(
-          padding: const EdgeInsets.all(24),
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Row(
-                mainAxisAlignment: MainAxisAlignment.spaceBetween,
+      builder: (BuildContext modalCtx) {
+        return StatefulBuilder(
+          builder: (context, setModalState) {
+            return Container(
+              padding: const EdgeInsets.all(24),
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  const Text('Filter Produk', style: TextStyle(fontSize: 18, fontWeight: FontWeight.bold)),
-                  IconButton(icon: const Icon(Icons.close), onPressed: () => Navigator.pop(context)),
+                  Row(
+                    mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                    children: [
+                      const Text('Filter Produk', style: TextStyle(fontSize: 18, fontWeight: FontWeight.bold)),
+                      IconButton(icon: const Icon(Icons.close), onPressed: () => Navigator.pop(modalCtx)),
+                    ],
+                  ),
+                  const Divider(),
+                  const SizedBox(height: 12),
+                  const Text('Kategori', style: TextStyle(fontWeight: FontWeight.bold, fontSize: 14)),
+                  const SizedBox(height: 12),
+                  Wrap(
+                    spacing: 8,
+                    runSpacing: 8,
+                    children: categoryOptions.map((catName) {
+                      final isSelected = tempSelectedCategory.toLowerCase() == catName.toLowerCase();
+                      return GestureDetector(
+                        onTap: () => setModalState(() => tempSelectedCategory = catName),
+                        child: _buildFilterChip(catName, isSelected),
+                      );
+                    }).toList(),
+                  ),
+                  const SizedBox(height: 24),
+                  SizedBox(
+                    width: double.infinity,
+                    child: ElevatedButton(
+                      style: ElevatedButton.styleFrom(
+                        backgroundColor: wowinGreen,
+                        padding: const EdgeInsets.symmetric(vertical: 14),
+                        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
+                      ),
+                      onPressed: () {
+                        setState(() => _activeCategory = tempSelectedCategory);
+                        Navigator.pop(modalCtx);
+                      },
+                      child: const Text('Terapkan Filter', style: TextStyle(color: Colors.white, fontWeight: FontWeight.bold)),
+                    ),
+                  )
                 ],
               ),
-              const Divider(),
-              const SizedBox(height: 12),
-              const Text('Kategori', style: TextStyle(fontWeight: FontWeight.bold, fontSize: 14)),
-              const SizedBox(height: 12),
-              Wrap(
-                spacing: 8,
-                runSpacing: 8,
-                children: [
-                  _buildFilterChip('Semua Kategori', true),
-                  _buildFilterChip('KM Rajaku', false),
-                  _buildFilterChip('KM Jangkar', false),
-                  _buildFilterChip('Saos Sambal', false),
-                  _buildFilterChip('Cuka', false),
-                ],
-              ),
-              const SizedBox(height: 24),
-              SizedBox(
-                width: double.infinity,
-                child: ElevatedButton(
-                  style: ElevatedButton.styleFrom(backgroundColor: wowinGreen, padding: const EdgeInsets.symmetric(vertical: 14), shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12))),
-                  onPressed: () => Navigator.pop(context),
-                  child: const Text('Terapkan Filter', style: TextStyle(color: Colors.white, fontWeight: FontWeight.bold)),
-                ),
-              )
-            ],
-          ),
+            );
+          },
         );
       },
     );

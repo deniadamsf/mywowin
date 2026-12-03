@@ -6,7 +6,9 @@ use App\Http\Controllers\Controller;
 use Illuminate\Http\Request;
 use App\Models\Reward;
 use App\Models\ClaimedReward;
+use App\Models\User;
 use Illuminate\Support\Facades\Auth;
+use Illuminate\Support\Facades\DB;
 
 class RewardController extends Controller
 {
@@ -29,34 +31,40 @@ class RewardController extends Controller
         ], 200);
     }
 
-    // Memproses klaim reward dari Flutter
+    // Memproses klaim reward dari Flutter secara atomik (anti double-claim / poin minus)
     public function claim(Request $request)
     {
         $request->validate(['reward_id' => 'required|exists:rewards,id']);
-        
-        $user = Auth::user();
+
+        $userId = Auth::id();
         $reward = Reward::findOrFail($request->reward_id);
 
-        // Di tabel users Anda, nama kolomnya adalah total_points (merujuk pada AuthController Anda sebelumnya)
-        if ($user->total_points < $reward->points_required) {
+        $claimed = DB::transaction(function () use ($userId, $reward) {
+            $lockedUser = User::where('id', $userId)->lockForUpdate()->first();
+            if (!$lockedUser || ($lockedUser->total_points ?? 0) < $reward->points_required) {
+                return false;
+            }
+
+            ClaimedReward::create([
+                'user_id' => $lockedUser->id,
+                'reward_id' => $reward->id,
+                'claimed_at' => now(),
+            ]);
+
+            $lockedUser->decrement('total_points', $reward->points_required);
+
+            return true;
+        });
+
+        if (!$claimed) {
             return response()->json([
-                'status' => 'error', 
+                'status' => 'error',
                 'message' => 'Poin Anda tidak cukup untuk mengklaim reward ini.'
             ], 400);
         }
 
-        // Simpan riwayat klaim
-        ClaimedReward::create([
-            'user_id' => $user->id,
-            'reward_id' => $reward->id,
-            'claimed_at' => now(),
-        ]);
-
-        // Potong poin user
-        $user->decrement('total_points', $reward->points_required);
-
         return response()->json([
-            'status' => 'success', 
+            'status' => 'success',
             'message' => 'Hore! Reward berhasil diklaim!'
         ], 200);
     }

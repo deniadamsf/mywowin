@@ -182,6 +182,15 @@ class CacheService {
     return null;
   }
 
+  static Future<void> clearUserProfile() async {
+    try {
+      final prefs = await _getPrefs();
+      await prefs.remove(_keyUserProfile);
+    } catch (e) {
+      debugPrint('Error CacheService clearUserProfile: $e');
+    }
+  }
+
   // ===========================================================================
   // 5. TIMESTAMP & UTILITAS
   // ===========================================================================

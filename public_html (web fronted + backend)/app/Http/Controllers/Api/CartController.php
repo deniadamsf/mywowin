@@ -82,9 +82,19 @@ class CartController extends Controller
         $userId = Auth::id();
         $quantity = $request->quantity;
 
-        // Ambil data harga bundling
-        $bundling = \App\Models\Bundling::where('id_bundling', $request->bundling_id)->first();
-        $price = $bundling ? $bundling->price : 0;
+        // Ambil data harga bundling aktif (tolak jika sudah diarsipkan)
+        $bundling = \App\Models\Bundling::where('id_bundling', $request->bundling_id)
+            ->where('is_archived', false)
+            ->first();
+
+        if (!$bundling) {
+            return response()->json([
+                'success' => false,
+                'message' => 'Promo bundling ini sudah tidak tersedia atau telah diarsipkan.',
+            ], 422);
+        }
+
+        $price = $bundling->price;
 
         // Cek apakah promo bundling yang sama sudah ada di keranjang
         $cart = Cart::where('user_id', $userId)
@@ -135,7 +145,7 @@ class CartController extends Controller
         }
 
         $carts = Cart::where('user_id', $userId)
-            ->with(['product.images', 'bundling'])
+            ->with(['product.images', 'bundling.products'])
             ->get();
 
         $subtotal = $carts->sum(function($c) {
@@ -166,7 +176,7 @@ class CartController extends Controller
         $cart->delete();
 
         $carts = Cart::where('user_id', $userId)
-            ->with(['product.images', 'bundling'])
+            ->with(['product.images', 'bundling.products'])
             ->get();
 
         $subtotal = $carts->sum(function($c) {

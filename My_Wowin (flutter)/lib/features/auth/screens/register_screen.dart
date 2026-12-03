@@ -55,7 +55,7 @@ class _RegisterScreenState extends State<RegisterScreen> {
       initialAddress: _alamatController.text,
       showSaveToProfileCheckbox: false,
     );
-    if (result != null) {
+    if (result != null && mounted) {
       setState(() {
         _alamatController.text = result.fullAddress;
       });
@@ -124,7 +124,7 @@ class _RegisterScreenState extends State<RegisterScreen> {
       if (!mounted) return;
       ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('Terjadi kesalahan jaringan.'), backgroundColor: Colors.red));
     } finally {
-      setState(() => _isLoading = false);
+      if (mounted) setState(() => _isLoading = false);
     }
   }
 

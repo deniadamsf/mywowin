@@ -7,6 +7,7 @@ import 'package:google_fonts/google_fonts.dart';
 import 'package:http/http.dart' as http;
 import 'package:shared_preferences/shared_preferences.dart';
 import 'core/constants/api_constants.dart';
+import 'features/auth/providers/auth_provider.dart';
 import 'features/chat/providers/chat_provider.dart';
 import 'features/splash/screens/splash_screen.dart';
 // WAJIB IMPORT HALAMAN CHAT-NYA DI SINI:
@@ -14,8 +15,9 @@ import 'features/chat/screens/live_chat_screen.dart';
 
 import 'core/theme/wowin_theme.dart';
 
-// --- 1. BUAT KUNCI MASTER NAVIGASI ---
+// --- 1. BUAT KUNCI MASTER NAVIGASI & SNACKBAR ---
 final GlobalKey<NavigatorState> navigatorKey = GlobalKey<NavigatorState>();
+final GlobalKey<ScaffoldMessengerState> scaffoldMessengerKey = GlobalKey<ScaffoldMessengerState>();
 
 Future<void> _firebaseMessagingBackgroundHandler(RemoteMessage message) async {
   await Firebase.initializeApp();
@@ -48,9 +50,14 @@ class _MyAppState extends ConsumerState<MyApp> {
     _setupFirebaseMessaging();
   }
 
-  // Helper untuk lompat ke halaman chat
-  void _navigateToChat() {
-    if (navigatorKey.currentState != null) {
+  // Helper untuk navigasi berdasarkan payload notifikasi FCM secara aman
+  void _handleNotificationNavigation(RemoteMessage message) {
+    final isAuthenticated = ref.read(authProvider).isAuthenticated;
+    if (!isAuthenticated) return;
+
+    final route = (message.data['route'] ?? '').toString().toLowerCase();
+    final isChatNotif = route.isEmpty || route == 'live_chat' || route == 'chat';
+    if (isChatNotif && navigatorKey.currentState != null) {
       navigatorKey.currentState!.push(
         MaterialPageRoute(builder: (context) => const LiveChatScreen()),
       );
@@ -107,7 +114,7 @@ class _MyAppState extends ConsumerState<MyApp> {
 
     // --- KONDISI 1: NOTIFIKASI DIKLIK SAAT APLIKASI BERJALAN DI BACKGROUND ---
     FirebaseMessaging.onMessageOpenedApp.listen((RemoteMessage message) {
-      _navigateToChat();
+      _handleNotificationNavigation(message);
     });
 
     // --- KONDISI 2: NOTIFIKASI DIKLIK SAAT APLIKASI TERTUTUP TOTAL (KILLED) ---
@@ -115,32 +122,40 @@ class _MyAppState extends ConsumerState<MyApp> {
       if (message != null) {
         // Beri jeda 1 detik agar mesin Flutter selesai merender UI awal dulu
         Future.delayed(const Duration(seconds: 1), () {
-          _navigateToChat();
+          _handleNotificationNavigation(message);
         });
       }
     });
 
     // --- KONDISI 3: PESAN MASUK SAAT APLIKASI SEDANG DIBUKA (FOREGROUND) ---
     FirebaseMessaging.onMessage.listen((RemoteMessage message) {
-      // Refresh chat secara langsung jika ada pesan baru
-      ref.read(chatProvider.notifier).fetchChats(silent: true);
+      final isAuthenticated = ref.read(authProvider).isAuthenticated;
+      final route = (message.data['route'] ?? '').toString().toLowerCase();
+      final isChatNotif = route.isEmpty || route == 'live_chat' || route == 'chat';
+
+      // Refresh chat secara langsung jika ada pesan chat baru saat login
+      if (isAuthenticated && isChatNotif) {
+        ref.read(chatProvider.notifier).fetchChats(silent: true);
+      }
 
       if (message.notification != null) {
         if (!mounted) return;
-        // Tampilkan Snackbar yang BISA DIKLIK tombol "Buka"-nya
-        ScaffoldMessenger.of(context).showSnackBar(
+        // Tampilkan Snackbar lewat scaffoldMessengerKey (aman di atas MaterialApp)
+        scaffoldMessengerKey.currentState?.showSnackBar(
           SnackBar(
-            content: Text('${message.notification?.title}: ${message.notification?.body}'),
+            content: Text('${message.notification?.title ?? 'Notifikasi'}: ${message.notification?.body ?? ''}'),
             backgroundColor: WowinColors.primary,
             duration: const Duration(seconds: 5),
             behavior: SnackBarBehavior.floating,
-            action: SnackBarAction(
-              label: 'BUKA',
-              textColor: Colors.white,
-              onPressed: () {
-                _navigateToChat();
-              },
-            ),
+            action: (isAuthenticated && isChatNotif)
+                ? SnackBarAction(
+                    label: 'BUKA',
+                    textColor: Colors.white,
+                    onPressed: () {
+                      _handleNotificationNavigation(message);
+                    },
+                  )
+                : null,
           ),
         );
       }
@@ -151,6 +166,7 @@ class _MyAppState extends ConsumerState<MyApp> {
   Widget build(BuildContext context) {
     return MaterialApp(
       navigatorKey: navigatorKey,
+      scaffoldMessengerKey: scaffoldMessengerKey,
       title: 'My Wowin',
       debugShowCheckedModeBanner: false,
       builder: (context, child) {

@@ -47,20 +47,55 @@ class _OrderDetailScreenState extends State<OrderDetailScreen> {
   void _initCountdown() {
     _calculateRemainingTime();
     _countdownTimer?.cancel();
-    _countdownTimer = Timer.periodic(const Duration(seconds: 1), (timer) {
-      if (mounted) {
-        _calculateRemainingTime();
-      }
-    });
+    if (_shouldRunCountdown()) {
+      _countdownTimer = Timer.periodic(const Duration(seconds: 1), (timer) {
+        if (mounted) {
+          _calculateRemainingTime();
+        } else {
+          timer.cancel();
+        }
+      });
+    }
   }
 
-  void _calculateRemainingTime() {
+  bool _shouldRunCountdown() {
     final String paymentMethod = (_order['payment_method'] ?? 'transfer').toString().toLowerCase();
     final String paymentStatus = (_order['payment_status'] ?? 'pending').toString().toLowerCase();
     final String status = (_order['status'] ?? 'pending').toString().toLowerCase();
+    final bool hasProof = _order['bukti_transfer'] != null && _order['bukti_transfer'].toString().trim().isNotEmpty;
 
-    // Hanya aktif jika transfer dan belum lunas/batal
-    if (paymentMethod != 'transfer' || paymentStatus == 'paid' || status == 'paid' || status == 'completed') {
+    // Countdown 24 jam HANYA aktif untuk transfer yang belum dibayar (bukti transfer belum diunggah).
+    // Jika bukti transfer sudah diunggah (waiting_confirmation / rejected), konfirmasi sepenuhnya
+    // berada di kendali Admin tanpa batas waktu batal otomatis.
+    return paymentMethod == 'transfer' &&
+        status == 'pending' &&
+        paymentStatus == 'pending' &&
+        !hasProof;
+  }
+
+  Future<void> _refreshOrder() async {
+    final orderId = int.tryParse(_order['id']?.toString() ?? '0') ?? 0;
+    if (orderId == 0) return;
+
+    final latest = await OrderApiService.fetchLatestOrder(orderId);
+    if (mounted && latest != null) {
+      setState(() {
+        _order = Map<String, dynamic>.from(latest);
+        _isExpired = false;
+      });
+      _initCountdown();
+    }
+  }
+
+  void _calculateRemainingTime() {
+    if (!_shouldRunCountdown()) {
+      _countdownTimer?.cancel();
+      if (_isExpired || _remainingTime != Duration.zero) {
+        setState(() {
+          _isExpired = false;
+          _remainingTime = Duration.zero;
+        });
+      }
       return;
     }
 
@@ -70,7 +105,7 @@ class _OrderDetailScreenState extends State<OrderDetailScreen> {
       deadline = DateTime.tryParse(deadlineRaw.toString())?.toLocal();
     }
 
-    // Jika deadline tidak tersedia, hitung dari created_at + 24 jam
+    // Jika deadline tidak tersedia pada transfer pending tanpa bukti, hitung dari created_at + 24 jam
     if (deadline == null) {
       final createdAtRaw = _order['created_at'];
       if (createdAtRaw != null) {
@@ -84,13 +119,12 @@ class _OrderDetailScreenState extends State<OrderDetailScreen> {
     if (deadline != null) {
       final now = DateTime.now();
       if (now.isAfter(deadline)) {
+        _countdownTimer?.cancel();
         setState(() {
           _remainingTime = Duration.zero;
           _isExpired = true;
-          if (_order['status'] == 'pending' && (_order['bukti_transfer'] == null || _order['bukti_transfer'].toString().isEmpty)) {
-            _order['status'] = 'canceled';
-            _order['payment_status'] = 'expired';
-          }
+          _order['status'] = 'canceled';
+          _order['payment_status'] = 'expired';
         });
       } else {
         setState(() {
@@ -200,6 +234,7 @@ class _OrderDetailScreenState extends State<OrderDetailScreen> {
         ),
       );
 
+      _countdownTimer?.cancel();
       setState(() {
         _order['payment_status'] = 'waiting_confirmation';
         if (res['data'] != null && res['data']['bukti_transfer'] != null) {
@@ -208,6 +243,8 @@ class _OrderDetailScreenState extends State<OrderDetailScreen> {
         }
         _order['rejection_reason'] = null;
         _selectedImage = null;
+        _isExpired = false;
+        _remainingTime = Duration.zero;
       });
     } else {
       ScaffoldMessenger.of(context).showSnackBar(
@@ -326,29 +363,38 @@ class _OrderDetailScreenState extends State<OrderDetailScreen> {
   @override
   Widget build(BuildContext context) {
     final String rawStatus = (_order['status'] ?? 'pending').toString();
+    final String statusLower = rawStatus.toLowerCase();
     final String paymentMethod = (_order['payment_method'] ?? 'transfer').toString().toLowerCase();
     final String paymentStatus = (_order['payment_status'] ?? 'pending').toString().toLowerCase();
-    final bool isCanceled = rawStatus.toLowerCase() == 'canceled' || paymentStatus == 'expired' || _isExpired;
-    final bool isPaid = paymentStatus == 'paid' || rawStatus.toLowerCase() == 'paid' || rawStatus.toLowerCase() == 'completed';
-    final bool hasProof = _order['bukti_transfer'] != null && _order['bukti_transfer'].toString().isNotEmpty;
-    final bool isWaitingConfirmation = paymentStatus == 'waiting_confirmation' || (hasProof && !isPaid && !isCanceled);
-    final bool isRejected = paymentStatus == 'rejected';
+    final bool hasProof = _order['bukti_transfer'] != null && _order['bukti_transfer'].toString().trim().isNotEmpty;
+    final bool isPaid = paymentStatus == 'paid' || statusLower == 'paid' || statusLower == 'completed' || statusLower == 'shipped' || statusLower == 'dikirim' || statusLower == 'selesai';
+    final bool isCanceled = statusLower == 'canceled' || paymentStatus == 'expired' || (_isExpired && !hasProof && paymentStatus == 'pending');
+    final bool isRejected = !isPaid && !isCanceled && paymentStatus == 'rejected';
+    final bool isWaitingConfirmation = !isPaid && !isCanceled && !isRejected && (paymentStatus == 'waiting_confirmation' || hasProof);
 
     final Color statusColor = isCanceled
         ? Colors.red
         : (isPaid
             ? wowinGreen
-            : (isWaitingConfirmation ? Colors.blue.shade700 : _getStatusColor(rawStatus)));
+            : (isRejected
+                ? Colors.deepOrange
+                : (isWaitingConfirmation ? Colors.blue.shade700 : _getStatusColor(rawStatus))));
 
     String displayStatusText = rawStatus.toUpperCase();
     if (isCanceled) {
       displayStatusText = 'DIBATALKAN';
+    } else if (statusLower == 'completed' || statusLower == 'selesai') {
+      displayStatusText = 'SELESAI';
+    } else if (statusLower == 'shipped' || statusLower == 'dikirim') {
+      displayStatusText = 'DIKIRIM';
     } else if (isPaid) {
-      displayStatusText = 'LUNAS / SELESAI';
-    } else if (isWaitingConfirmation) {
-      displayStatusText = 'MENUNGGU VERIFIKASI';
+      displayStatusText = 'LUNAS';
     } else if (isRejected) {
       displayStatusText = 'BUKTI DITOLAK';
+    } else if (isWaitingConfirmation) {
+      displayStatusText = 'MENUNGGU VERIFIKASI';
+    } else if (statusLower == 'pending') {
+      displayStatusText = 'BELUM BAYAR';
     }
 
     final List<dynamic> orderItems = _order['items'] ?? _order['order_items'] ?? _order['details'] ?? [];
@@ -364,8 +410,12 @@ class _OrderDetailScreenState extends State<OrderDetailScreen> {
     return Scaffold(
       backgroundColor: WowinColors.background,
       appBar: WowinAppBar.standard(title: 'Detail Pesanan'),
-      body: SingleChildScrollView(
-        child: Column(
+      body: RefreshIndicator(
+        color: wowinGreen,
+        onRefresh: _refreshOrder,
+        child: SingleChildScrollView(
+          physics: const AlwaysScrollableScrollPhysics(),
+          child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
             // --- HEADER: INVOICE & STATUS ---
@@ -396,8 +446,8 @@ class _OrderDetailScreenState extends State<OrderDetailScreen> {
             ),
             const SizedBox(height: 8),
 
-            // --- BANNER HITUNG MUNDUR 24 JAM (KHUSUS TRANSFER BELUM LUNAS) ---
-            if (paymentMethod == 'transfer' && !isPaid && !isCanceled) ...[
+            // --- BANNER HITUNG MUNDUR 24 JAM (HANYA JIKA TRANSFER & BELUM UPLOAD BUKTI) ---
+            if (paymentMethod == 'transfer' && !isPaid && !isCanceled && !isWaitingConfirmation && !isRejected && !hasProof) ...[
               Container(
                 margin: const EdgeInsets.symmetric(horizontal: 14, vertical: 6),
                 padding: const EdgeInsets.all(14),
@@ -464,7 +514,7 @@ class _OrderDetailScreenState extends State<OrderDetailScreen> {
               ),
             ],
 
-            // --- BANNER PESANAN DIBATALKAN KADALUARSA ---
+            // --- BANNER PESANAN DIBATALKAN ---
             if (isCanceled) ...[
               Container(
                 margin: const EdgeInsets.symmetric(horizontal: 14, vertical: 6),
@@ -474,22 +524,24 @@ class _OrderDetailScreenState extends State<OrderDetailScreen> {
                   borderRadius: BorderRadius.circular(12),
                   border: Border.all(color: const Color(0xFFEF9A9A)),
                 ),
-                child: const Row(
+                child: Row(
                   children: [
-                    Icon(Icons.cancel_rounded, color: Color(0xFFC62828), size: 28),
-                    SizedBox(width: 10),
+                    const Icon(Icons.cancel_rounded, color: Color(0xFFC62828), size: 28),
+                    const SizedBox(width: 10),
                     Expanded(
                       child: Column(
                         crossAxisAlignment: CrossAxisAlignment.start,
                         children: [
-                          Text(
+                          const Text(
                             'Pesanan Telah Dibatalkan',
                             style: TextStyle(fontWeight: FontWeight.bold, fontSize: 13, color: Color(0xFFB71C1C)),
                           ),
-                          SizedBox(height: 2),
+                          const SizedBox(height: 2),
                           Text(
-                            'Batas waktu transfer 24 jam telah berakhir. Poin loyalitas Anda telah dikembalikan.',
-                            style: TextStyle(fontSize: 11, color: Color(0xFF7F0000)),
+                            (paymentStatus == 'expired' || _isExpired)
+                                ? 'Batas waktu unggah bukti transfer 24 jam telah berakhir. Poin loyalitas Anda (jika ada) telah dikembalikan.'
+                                : 'Pesanan ini telah dibatalkan oleh Admin. Silakan hubungi CS jika membutuhkan bantuan.',
+                            style: const TextStyle(fontSize: 11, color: Color(0xFF7F0000)),
                           ),
                         ],
                       ),
@@ -755,14 +807,22 @@ class _OrderDetailScreenState extends State<OrderDetailScreen> {
                                 crossAxisAlignment: CrossAxisAlignment.start,
                                 children: [
                                   Text(
-                                    isPaid ? 'Bukti Pembayaran Terverifikasi' : 'Bukti Transfer Terkirim',
-                                    style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 12.5),
+                                    isPaid
+                                        ? 'Bukti Pembayaran Terverifikasi'
+                                        : (isRejected ? 'Bukti Transfer Ditolak' : 'Bukti Transfer Terkirim'),
+                                    style: TextStyle(
+                                      fontWeight: FontWeight.bold,
+                                      fontSize: 12.5,
+                                      color: isRejected ? Colors.deepOrange.shade800 : null,
+                                    ),
                                   ),
                                   const SizedBox(height: 4),
                                   Text(
                                     isPaid
-                                        ? 'Pembayaran telah disetujui Super Admin.'
-                                        : 'Ketuk gambar untuk melihat pratinjau penuh.',
+                                        ? 'Pembayaran telah disetujui Admin.'
+                                        : (isRejected
+                                            ? 'Ketuk Unggah Ulang untuk mengirim bukti transfer baru.'
+                                            : 'Ketuk gambar untuk melihat pratinjau penuh.'),
                                     style: TextStyle(fontSize: 11, color: Colors.grey.shade600),
                                   ),
                                 ],
@@ -771,8 +831,8 @@ class _OrderDetailScreenState extends State<OrderDetailScreen> {
                             if (!isPaid && !isCanceled) ...[
                               TextButton.icon(
                                 onPressed: _showImagePickerOptions,
-                                icon: const Icon(Icons.edit, size: 14),
-                                label: const Text('Ganti', style: TextStyle(fontSize: 12)),
+                                icon: Icon(isRejected ? Icons.upload_file_rounded : Icons.edit, size: 14),
+                                label: Text(isRejected ? 'Unggah Ulang' : 'Ganti', style: const TextStyle(fontSize: 12)),
                               ),
                             ],
                           ],
@@ -1058,11 +1118,14 @@ class _OrderDetailScreenState extends State<OrderDetailScreen> {
                   final bundling = item['bundling'];
 
                   String itemName = item['product_name'] ?? product?['nama_produk'] ?? bundling?['nama_bundling'] ?? 'Produk Wowin';
-                  String unit = (item['unit'] ?? 'pcs').toString().toUpperCase();
+                  String rawUnit = (item['unit'] ?? '').toString().trim();
                   String qty = (item['quantity'] ?? item['qty'] ?? 1).toString();
                   num price = num.tryParse(item['price']?.toString() ?? '0') ?? 0;
 
-                  String displayName = '$itemName (${unit[0].toUpperCase()}${unit.substring(1).toLowerCase()})';
+                  String displayName = itemName;
+                  if (rawUnit.isNotEmpty && !itemName.contains('(') && bundling == null) {
+                    displayName = '$itemName (${rawUnit[0].toUpperCase()}${rawUnit.substring(1).toLowerCase()})';
+                  }
 
                   String imageUrl = '';
                   if (product != null && product['images'] != null && product['images'] is List && (product['images'] as List).isNotEmpty) {
@@ -1139,7 +1202,17 @@ class _OrderDetailScreenState extends State<OrderDetailScreen> {
                       mainAxisAlignment: MainAxisAlignment.spaceBetween,
                       children: [
                         const Text('Ongkos Kirim J&T Express', style: TextStyle(fontSize: 12, color: Colors.grey)),
-                        Text('Rp ${NumberFormat('#,###', 'id_ID').format(num.tryParse(_order['shipping_cost']?.toString() ?? '0'))}', style: const TextStyle(fontSize: 12, fontWeight: FontWeight.bold)),
+                        Text('Rp ${NumberFormat('#,###', 'id_ID').format(num.tryParse(_order['shipping_cost']?.toString() ?? '0') ?? 0)}', style: const TextStyle(fontSize: 12, fontWeight: FontWeight.bold)),
+                      ],
+                    ),
+                    const SizedBox(height: 8),
+                  ],
+                  if ((num.tryParse(_order['shipping_discount']?.toString() ?? '0') ?? 0) > 0) ...[
+                    Row(
+                      mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                      children: [
+                        Text('Diskon Ongkir${_order['voucher_code'] != null ? ' (${_order['voucher_code']})' : ''}', style: const TextStyle(fontSize: 12, color: wowinGreen)),
+                        Text('- Rp ${NumberFormat('#,###', 'id_ID').format(num.tryParse(_order['shipping_discount']?.toString() ?? '0') ?? 0)}', style: const TextStyle(fontSize: 12, fontWeight: FontWeight.bold, color: wowinGreen)),
                       ],
                     ),
                     const SizedBox(height: 8),
@@ -1213,6 +1286,7 @@ class _OrderDetailScreenState extends State<OrderDetailScreen> {
             const SizedBox(height: 20),
           ],
         ),
+      ),
       ),
 
       // --- FOOTER: TOTAL BAYAR & TOMBOL WA ---

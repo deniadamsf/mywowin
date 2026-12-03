@@ -15,7 +15,8 @@ import '../../../core/widgets/address_picker_bottom_sheet.dart';
 
 class ProfileScreen extends ConsumerStatefulWidget {
   final bool showBackButton;
-  const ProfileScreen({super.key, this.showBackButton = true});
+  final bool isActive;
+  const ProfileScreen({super.key, this.showBackButton = true, this.isActive = true});
 
   @override
   ConsumerState<ProfileScreen> createState() => _ProfileScreenState();
@@ -37,25 +38,25 @@ class _ProfileScreenState extends ConsumerState<ProfileScreen> {
     {
       'name': 'Silver', 'subtitle': 'GROWTH', 'icon': Icons.shield,
       'color': Colors.grey[700], 'bg': Colors.grey[100], 'border': Colors.grey[300],
-      'min_purchase': 30, 'portal_fee': 50000,
+      'min_purchase': 5, 'portal_fee': 50000,
       'benefits': [{'qty': 10, 'disc': 1.85}, {'qty': 20, 'disc': 2.6}, {'qty': 30, 'disc': 3.1}, {'qty': 50, 'disc': 5.1}]
     },
     {
       'name': 'Gold', 'subtitle': 'PREMIUM', 'icon': Icons.emoji_events,
       'color': Colors.yellow[700], 'bg': Colors.yellow[50], 'border': Colors.yellow[400],
-      'min_purchase': 50, 'portal_fee': 100000,
+      'min_purchase': 10, 'portal_fee': 100000,
       'benefits': [{'qty': 10, 'disc': 1.95}, {'qty': 20, 'disc': 3.2}, {'qty': 30, 'disc': 3.7}, {'qty': 50, 'disc': 5.7}]
     },
     {
       'name': 'Platinum', 'subtitle': 'ELITE', 'icon': Icons.diamond,
       'color': Colors.blue[600], 'bg': Colors.blue[50], 'border': Colors.blue[300],
-      'min_purchase': 75, 'portal_fee': 200000,
+      'min_purchase': 50, 'portal_fee': 200000,
       'benefits': [{'qty': 10, 'disc': 2.05}, {'qty': 20, 'disc': 3.3}, {'qty': 30, 'disc': 4.3}, {'qty': 50, 'disc': 6.3}]
     },
     {
       'name': 'Diamond', 'subtitle': 'ULTIMATE', 'icon': Icons.auto_awesome,
       'color': Colors.purple[600], 'bg': Colors.purple[50], 'border': Colors.purple[300],
-      'min_purchase': 100, 'portal_fee': 500000,
+      'min_purchase': 150, 'portal_fee': 500000,
       'benefits': [{'qty': 10, 'disc': 2.55}, {'qty': 20, 'disc': 4.3}, {'qty': 30, 'disc': 5.8}, {'qty': 50, 'disc': 8.3}]
     },
   ];
@@ -64,6 +65,14 @@ class _ProfileScreenState extends ConsumerState<ProfileScreen> {
   void initState() {
     super.initState();
     _fetchProfile();
+  }
+
+  @override
+  void didUpdateWidget(covariant ProfileScreen oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (widget.isActive && !oldWidget.isActive) {
+      _fetchProfile();
+    }
   }
 
   Future<void> _fetchProfile() async {
@@ -118,7 +127,9 @@ class _ProfileScreenState extends ConsumerState<ProfileScreen> {
 
   // --- FUNGSI UPDATE ALAMAT BERJENJANG DARI PROFIL ---
   Future<void> _updateAddressWithPicker() async {
-    final currentAddress = (_userData?['alamat'] ?? '').toString();
+    final membershipData = _userData?['membership'];
+    final membershipAlamat = membershipData is Map ? membershipData['alamat'] : null;
+    final currentAddress = (membershipAlamat ?? _userData?['alamat'] ?? '').toString();
     final result = await AddressPickerBottomSheet.show(
       context,
       initialAddress: currentAddress,
@@ -649,8 +660,10 @@ class _ProfileScreenState extends ConsumerState<ProfileScreen> {
 
     final namaLengkap = _userData?['nama_lengkap'] ?? 'Member Wowin';
     final email = _userData?['email'] ?? '';
-    final fotoProfile = _userData?['foto_profile'];
-    final imageUrl = fotoProfile != null ? 'https://mywowin.com/storage/$fotoProfile' : '';
+    final fotoProfile = _userData?['foto_profile']?.toString().trim() ?? '';
+    final imageUrl = fotoProfile.isNotEmpty
+        ? (fotoProfile.startsWith('http') ? fotoProfile : 'https://mywowin.com/storage/$fotoProfile')
+        : '';
 
     // Identitas Member
     final memberId = _userData?['id']?.toString() ?? '-';
@@ -745,10 +758,16 @@ class _ProfileScreenState extends ConsumerState<ProfileScreen> {
                         width: 100, height: 100,
                         decoration: BoxDecoration(
                           shape: BoxShape.circle,
+                          color: WowinColors.primaryLight.withValues(alpha: 0.12),
                           border: Border.all(color: Colors.white, width: 4),
                           boxShadow: [BoxShadow(color: Colors.black.withValues(alpha: 0.1), blurRadius: 8)],
-                          image: DecorationImage(image: NetworkImage(imageUrl), fit: BoxFit.cover),
+                          image: imageUrl.isNotEmpty
+                              ? DecorationImage(image: NetworkImage(imageUrl), fit: BoxFit.cover)
+                              : null,
                         ),
+                        child: imageUrl.isEmpty
+                            ? const Center(child: Icon(Icons.person, size: 48, color: primaryGreen))
+                            : null,
                       ),
                       Positioned(
                         bottom: -10, left: 0, right: 0,

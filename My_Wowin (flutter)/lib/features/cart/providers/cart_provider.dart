@@ -317,6 +317,12 @@ class CartNotifier extends Notifier<CartState> {
     }
   }
 
+  // Fungsi untuk mereset state keranjang lokal saja (dipakai saat logout agar tidak menghapus cart di server)
+  Future<void> clearLocalState() async {
+    await CacheService.clearOfflineCart();
+    state = CartState();
+  }
+
   // Fungsi untuk mengosongkan seluruh keranjang
   Future<bool> clearCart() async {
     await CacheService.clearOfflineCart();

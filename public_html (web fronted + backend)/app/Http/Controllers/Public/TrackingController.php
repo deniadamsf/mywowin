@@ -9,6 +9,7 @@ use App\Models\BranchSetting;
 use App\Models\PaymentMethod;
 use App\Models\User;
 use Illuminate\Support\Facades\Auth;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Storage;
 use Illuminate\Support\Str;
 use Carbon\Carbon;
@@ -105,7 +106,9 @@ class TrackingController extends Controller
         $order = Order::where('user_id', $user->id)->findOrFail($id);
 
         if ($order->status === 'canceled') {
-            $msg = 'Pesanan telah dibatalkan karena melewati batas waktu pembayaran 24 jam.';
+            $msg = ($order->payment_status === 'expired')
+                ? 'Pesanan telah dibatalkan otomatis karena bukti transfer belum diunggah dalam 24 jam.'
+                : 'Pesanan ini telah dibatalkan.';
             if ($request->expectsJson() || $request->ajax()) {
                 return response()->json(['status' => 'error', 'message' => $msg], 400);
             }
@@ -120,15 +123,26 @@ class TrackingController extends Controller
             return redirect()->back()->with('info', $msg);
         }
 
-        if ($order->payment_deadline && Carbon::now()->isAfter($order->payment_deadline)) {
-            $order->update([
-                'status'          => 'canceled',
-                'payment_status'  => 'expired',
-                'shipping_status' => 'Dibatalkan Otomatis',
-            ]);
-            if ($order->points_used > 0) {
-                $user->increment('total_points', $order->points_used);
-            }
+        // Cek batas waktu 24 jam HANYA jika bukti transfer belum pernah diunggah sebelumnya.
+        $hasExistingProof = !empty($order->bukti_transfer) || in_array($order->payment_status, ['waiting_confirmation', 'rejected'], true);
+        if (!$hasExistingProof && $order->payment_deadline && Carbon::now()->isAfter($order->payment_deadline)) {
+            DB::transaction(function () use ($order, $user) {
+                $lockedOrder = Order::where('id', $order->id)->lockForUpdate()->first();
+                if ($lockedOrder && $lockedOrder->status === 'pending' && empty($lockedOrder->bukti_transfer)) {
+                    if ($lockedOrder->points_used > 0) {
+                        $lockedUser = User::where('id', $user->id)->lockForUpdate()->first();
+                        if ($lockedUser) {
+                            $lockedUser->increment('total_points', $lockedOrder->points_used);
+                        }
+                    }
+                    $lockedOrder->update([
+                        'status'          => 'canceled',
+                        'payment_status'  => 'expired',
+                        'shipping_status' => 'Dibatalkan Otomatis',
+                        'catatan'         => trim(($lockedOrder->catatan ? $lockedOrder->catatan . "\n" : '') . '[Sistem: Pesanan dibatalkan otomatis karena bukti transfer belum diunggah dalam 24 jam.]'),
+                    ]);
+                }
+            });
 
             $msg = 'Batas waktu pembayaran 24 jam telah berakhir. Pesanan otomatis dibatalkan.';
             if ($request->expectsJson() || $request->ajax()) {
@@ -180,104 +194,107 @@ class TrackingController extends Controller
     }
     
     
-public function showNota($id)
-{
-    // 1. Ambil data order beserta item dan usernya
-    $order = Order::with(['orderItems', 'user.membership'])->findOrFail($id);
-    
-    // Validasi Otorisasi Kepemilikan (Anti-IDOR)
-    $currentUser = Auth::user();
-    if (!$currentUser) {
-        return redirect()->route('login');
-    }
-    if ($currentUser->role !== 'super_admin' && $currentUser->role !== 'admin' && $order->user_id !== $currentUser->id) {
-        abort(403, 'Akses ditolak. Anda tidak memiliki izin untuk melihat nota pesanan ini.');
-    }
-    
-    // 2. Ambil BranchSetting
-    $branchSetting = BranchSetting::where('user_id', $order->user->admin_id)->first();
-    if (!$branchSetting) {
-        $branchSetting = BranchSetting::where('enum_value', $order->user->kantor_cabang)->first();
-    }
+    /**
+     * Hitung rincian subtotal, diskon membership, ongkir, dan diskon voucher ongkir secara akurat untuk Nota & PDF
+     */
+    private function prepareReceiptData(Order $order): array
+    {
+        $branchSetting = BranchSetting::where('user_id', $order->user->admin_id ?? null)->first();
+        if (!$branchSetting && !empty($order->user->kantor_cabang)) {
+            $branchSetting = BranchSetting::where('enum_value', $order->user->kantor_cabang)->first();
+        }
 
-    // 3. HITUNG SUB-TOTAL dari data OrderItems yang sudah tersimpan di database
-    $subtotal = $order->orderItems->sum(function($item) {
-        return $item->price * $item->quantity;
-    });
+        $subtotal = (float) $order->orderItems->sum(function ($item) {
+            return $item->price * $item->quantity;
+        });
 
-    // 4. HITUNG DISKON (Selisih antara Subtotal dengan Total Bayar)
-    $discountAmount = $subtotal - $order->total;
-    
-    // Hitung Persen untuk ditampilkan di ( ... % )
-    $discountPercent = ($subtotal > 0) ? round(($discountAmount / $subtotal) * 100, 1) : 0;
+        $shippingCost = (float) ($order->shipping_cost ?? 0);
+        $shippingDiscount = (float) ($order->shipping_discount ?? 0);
+        $potonganPoin = (float) ($order->potongan_poin ?? 0);
 
-    $discountData = [
-        'discountAmount' => $discountAmount,
-        'discountPercent' => $discountPercent
-    ];
+        // Fallback untuk pesanan lama yang diskon ongkirnya sudah memotong total tetapi belum tercatat di kolom shipping_discount
+        if ($shippingCost > 0 && $shippingDiscount <= 0 && $subtotal >= 10000) {
+            $diffWithGrossShipping = ($subtotal + $shippingCost - $potonganPoin) - (float) $order->total;
+            if ($diffWithGrossShipping >= 4500) {
+                $shippingDiscount = min($shippingCost, 4500.0);
+                $order->shipping_discount = $shippingDiscount;
+                if (empty($order->voucher_code)) {
+                    $order->voucher_code = 'WOWINONGKIR';
+                }
+            }
+        }
 
-    return view('public.trackings.nota', compact('order', 'branchSetting', 'subtotal', 'discountData'));
-}
-    
-public function downloadReceipt($orderId)
-{
-    // 1. Ambil data order lengkap
-    $order = Order::with(['orderItems', 'user.membership'])->findOrFail($orderId);
-    
-    // Validasi Otorisasi Kepemilikan (Anti-IDOR)
-    $currentUser = Auth::user();
-    if (!$currentUser) {
-        return redirect()->route('login');
-    }
-    if ($currentUser->role !== 'super_admin' && $currentUser->role !== 'admin' && $order->user_id !== $currentUser->id) {
-        abort(403, 'Akses ditolak. Anda tidak memiliki izin untuk mengunduh kwitansi pesanan ini.');
-    }
-    
-    // 2. Cari BranchSetting untuk Logo dan Alamat PT
-    $branchSetting = BranchSetting::where('user_id', $order->user->admin_id)->first();
-    if (!$branchSetting) {
-        $branchSetting = BranchSetting::where('enum_value', $order->user->kantor_cabang)->first();
+        $netShippingCost = max(0.0, $shippingCost - $shippingDiscount);
+
+        // Diskon Membership murni: selisih antara (Subtotal + Ongkir Bersih - Potongan Poin) dengan Total Pesanan
+        $expectedWithoutMemberDiscount = $subtotal + $netShippingCost - $potonganPoin;
+        $discountAmount = max(0.0, round($expectedWithoutMemberDiscount - (float) $order->total));
+        $discountPercent = ($subtotal > 0 && $discountAmount > 0) ? round(($discountAmount / $subtotal) * 100, 2) : 0;
+
+        $discountData = [
+            'discountAmount' => $discountAmount,
+            'discountPercent' => $discountPercent,
+            'subtotal' => $subtotal,
+            'shippingCost' => $shippingCost,
+            'shippingDiscount' => $shippingDiscount,
+            'netShippingCost' => $netShippingCost,
+        ];
+
+        return [$branchSetting, $subtotal, $discountData];
     }
 
-    // 3. Hitung Subtotal (Harga kotor sebelum diskon)
-    $subtotal = $order->orderItems->sum(function($item) {
-        return $item->price * $item->quantity;
-    });
+    public function showNota($id)
+    {
+        // 1. Ambil data order beserta item dan usernya
+        $order = Order::with(['orderItems', 'user.membership'])->findOrFail($id);
 
-    // 4. Hitung Nominal Diskon
-    $discountAmount = max(0, $subtotal - $order->total);
-    
-    // 5. Hitung Persentase Diskon untuk ditampilkan di PDF
-    $discountPercent = ($subtotal > 0) ? round(($discountAmount / $subtotal) * 100, 1) : 0;
-    
-    // 6. Bungkus dalam array discountData sesuai kebutuhan View
-    $discountData = [
-        'discountAmount' => $discountAmount,
-        'discountPercent' => $discountPercent,
-        'subtotal' => $subtotal
-    ];
+        // Validasi Otorisasi Kepemilikan (Anti-IDOR)
+        $currentUser = Auth::user();
+        if (!$currentUser) {
+            return redirect()->route('login');
+        }
+        if ($currentUser->role !== 'super_admin' && $currentUser->role !== 'admin' && $order->user_id !== $currentUser->id) {
+            abort(403, 'Akses ditolak. Anda tidak memiliki izin untuk melihat nota pesanan ini.');
+        }
 
-    // 7. KIRIM VARIABEL KE VIEW (Tambahkan 'subtotal' di compact)
-    $pdf = PDF::loadView('public.trackings.enota', compact('order', 'branchSetting', 'discountData', 'subtotal'));
-    
-    // 8. Download PDF
-    return $pdf->download('e-receipt-' . $order->invoice_number . '.pdf');
-}
+        [$branchSetting, $subtotal, $discountData] = $this->prepareReceiptData($order);
 
+        return view('public.trackings.nota', compact('order', 'branchSetting', 'subtotal', 'discountData'));
+    }
 
-   public function show($id)
+    public function downloadReceipt($orderId)
+    {
+        // 1. Ambil data order lengkap
+        $order = Order::with(['orderItems', 'user.membership'])->findOrFail($orderId);
+
+        // Validasi Otorisasi Kepemilikan (Anti-IDOR)
+        $currentUser = Auth::user();
+        if (!$currentUser) {
+            return redirect()->route('login');
+        }
+        if ($currentUser->role !== 'super_admin' && $currentUser->role !== 'admin' && $order->user_id !== $currentUser->id) {
+            abort(403, 'Akses ditolak. Anda tidak memiliki izin untuk mengunduh kwitansi pesanan ini.');
+        }
+
+        [$branchSetting, $subtotal, $discountData] = $this->prepareReceiptData($order);
+
+        $pdf = PDF::loadView('public.trackings.enota', compact('order', 'branchSetting', 'discountData', 'subtotal'));
+
+        return $pdf->download('e-receipt-' . $order->invoice_number . '.pdf');
+    }
+
+    public function show($id)
     {
         $user = Auth::user();
-    
+
         $order = Order::with(['orderItems.product.images', 'user.membership'])
             ->where('id', $id)
             ->where('user_id', $user->id)
             ->firstOrFail();
 
-        // 5. Tambahkan pengambilan branchSetting jika di halaman show juga ada nota
-        $branchSetting = BranchSetting::where('enum_value', $order->user->kantor_cabang)->first();
-    
-        return view('public.trackings.nota', compact('order', 'branchSetting'));
+        [$branchSetting, $subtotal, $discountData] = $this->prepareReceiptData($order);
+
+        return view('public.trackings.nota', compact('order', 'branchSetting', 'subtotal', 'discountData'));
     }
 
     /**

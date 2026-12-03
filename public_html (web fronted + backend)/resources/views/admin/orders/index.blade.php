@@ -149,10 +149,34 @@
         </form>
     </div>
     
-    <div class="flex flex-wrap gap-2">
+        <!-- Per Page Filter -->
+        <form action="{{ route('admin.orders.index') }}" method="GET" class="inline-block">
+            @if(request()->has('start_date'))
+                <input type="hidden" name="start_date" value="{{ request('start_date') }}">
+            @endif
+            @if(request()->has('end_date'))
+                <input type="hidden" name="end_date" value="{{ request('end_date') }}">
+            @endif
+            @if(request()->has('status'))
+                <input type="hidden" name="status" value="{{ request('status') }}">
+            @endif
+            @if(request()->has('payment_status'))
+                <input type="hidden" name="payment_status" value="{{ request('payment_status') }}">
+            @endif
+            @if(request()->has('search'))
+                <input type="hidden" name="search" value="{{ request('search') }}">
+            @endif
+            <select name="per_page" onchange="this.form.submit()" 
+                class="border border-gray-300 rounded-lg px-3 py-2 text-sm focus:ring-[#16782d] focus:border-[#16782d] font-semibold bg-white cursor-pointer" title="Jumlah pesanan per halaman">
+                <option value="25" {{ request('per_page', 25) == 25 ? 'selected' : '' }}>25 / hal</option>
+                <option value="50" {{ request('per_page', 50) == 50 ? 'selected' : '' }}>50 / hal</option>
+                <option value="100" {{ request('per_page', 100) == 100 ? 'selected' : '' }}>100 / hal</option>
+                <option value="10" {{ request('per_page', 10) == 10 ? 'selected' : '' }}>10 / hal</option>
+            </select>
+        </form>
+
         <!-- Order Status Filter -->
         <form action="{{ route('admin.orders.index') }}" method="GET" class="inline-block">
-            <!-- Preserve date filters if they exist -->
             @if(request()->has('start_date'))
                 <input type="hidden" name="start_date" value="{{ request('start_date') }}">
             @endif
@@ -161,6 +185,12 @@
             @endif
             @if(request()->has('payment_status'))
                 <input type="hidden" name="payment_status" value="{{ request('payment_status') }}">
+            @endif
+            @if(request()->has('per_page'))
+                <input type="hidden" name="per_page" value="{{ request('per_page') }}">
+            @endif
+            @if(request()->has('search'))
+                <input type="hidden" name="search" value="{{ request('search') }}">
             @endif
             
             <select name="status" onchange="this.form.submit()" 
@@ -298,7 +328,7 @@
                                 </div>
                             </td>
                             <td class="px-6 py-4">
-                                <span>{{ \Carbon\Carbon::parse($order->paid_at)->format('d M Y, H:i') }}</span>
+                                <span>{{ $order->paid_at ? \Carbon\Carbon::parse($order->paid_at)->format('d M Y, H:i') : '-' }}</span>
                             </td>
                             <td class="px-6 py-4">
                                 <div class="flex justify-center items-center gap-1.5">
@@ -534,7 +564,22 @@
                         <div class="p-4 space-y-4">
                             <!-- Bukti Transfer -->
                             <div>
-                                <label class="block text-xs font-medium text-gray-500 mb-2">Bukti Transfer</label>
+                                <div class="flex justify-between items-center mb-2">
+                                    <label class="block text-xs font-medium text-gray-500">Bukti Transfer</label>
+                                    @if($order->payment_status === 'waiting_confirmation' || ($order->status === 'pending' && !empty($order->bukti_transfer) && !in_array($order->payment_status, ['paid', 'rejected', 'expired', 'canceled'])))
+                                        <span class="px-2 py-0.5 text-[10px] font-extrabold bg-amber-500 text-white rounded-full animate-pulse">
+                                            Menunggu Verifikasi
+                                        </span>
+                                    @elseif($order->payment_status === 'paid')
+                                        <span class="px-2 py-0.5 text-[10px] font-bold bg-green-600 text-white rounded-full">
+                                            Lunas / Disetujui
+                                        </span>
+                                    @elseif($order->payment_status === 'rejected')
+                                        <span class="px-2 py-0.5 text-[10px] font-bold bg-red-600 text-white rounded-full">
+                                            Ditolak
+                                        </span>
+                                    @endif
+                                </div>
                                 <div class="flex justify-center">
                                     <div class="w-full h-40 rounded-lg overflow-hidden border border-gray-200 shadow-sm flex items-center justify-center bg-gray-50">
                                         @if (!empty($order->bukti_transfer)) 
@@ -551,6 +596,40 @@
                                         @endif
                                     </div>
                                 </div>
+
+                                @if(!empty($order->rejection_reason))
+                                    <div class="mt-2 p-2 bg-red-50 border border-red-200 rounded text-xs text-red-700">
+                                        <strong>Alasan Penolakan:</strong> {{ $order->rejection_reason }}
+                                    </div>
+                                @endif
+
+                                @if(!empty($order->bukti_transfer) && $order->payment_status !== 'paid')
+                                    <div class="mt-3 p-3 bg-emerald-50 border border-emerald-200 rounded-lg" x-data="{ showRejectInput: false }">
+                                        <p class="text-xs font-bold text-emerald-900 mb-2">Aksi Verifikasi Pembayaran:</p>
+                                        <div class="flex items-center gap-2">
+                                            <form action="{{ route('admin.orders.confirm-payment', $order->id) }}" method="POST" class="flex-1" onsubmit="return confirm('Konfirmasi dan setujui pembayaran pesanan #{{ $order->invoice_number }} senilai Rp {{ number_format($order->total, 0, ',', '.') }}?')">
+                                                @csrf
+                                                <button type="submit" class="w-full bg-emerald-600 hover:bg-emerald-700 text-white font-bold py-2 px-3 rounded-lg text-xs flex items-center justify-center gap-1.5 shadow-sm transition">
+                                                    <i class="fas fa-check-circle"></i> Setujui Pembayaran
+                                                </button>
+                                            </form>
+                                            <button type="button" @click="showRejectInput = !showRejectInput" class="bg-red-500 hover:bg-red-600 text-white font-bold py-2 px-3 rounded-lg text-xs flex items-center justify-center gap-1.5 shadow-sm transition">
+                                                <i class="fas fa-times-circle"></i> Tolak
+                                            </button>
+                                        </div>
+
+                                        <div x-show="showRejectInput" x-cloak class="mt-3 pt-3 border-t border-emerald-200">
+                                            <form action="{{ route('admin.orders.reject-payment', $order->id) }}" method="POST">
+                                                @csrf
+                                                <label class="block text-[11px] font-semibold text-gray-700 mb-1">Alasan Penolakan (akan tampil ke pembeli):</label>
+                                                <textarea name="reason" rows="2" required placeholder="Contoh: Nominal transfer kurang / Gambar buram..." class="w-full text-xs p-2 border border-gray-300 rounded-md focus:ring-1 focus:ring-red-500 mb-2"></textarea>
+                                                <button type="submit" class="w-full bg-red-600 hover:bg-red-700 text-white font-bold py-1.5 rounded text-xs transition">
+                                                    Kirim Penolakan Bukti
+                                                </button>
+                                            </form>
+                                        </div>
+                                    </div>
+                                @endif
                             </div>
                             
                             <!-- Catatan -->
@@ -824,10 +903,10 @@
                                                             </div>
                                                             <div>
                                                                 <label class="block text-sm font-medium text-gray-700 text-left">Metode Pembayaran</label>
-                                                                <select name="payment_method" id="payment_method" onchange="toggleMembershipForm()" style="width: 100%; padding: 8px; border: 1px solid #ccc;">
-                                                                    <option value="wa" {{ old('payment_method') == 'wa' ? 'selected' : '' }}>WhatsApp</option>
-                                                                    <option value="cod" {{ old('payment_method') == 'code' ? 'selected' : '' }}>Cash On Delivery (COD)</option>
-                                                                    <option value="transfer" {{ old('payment_method') == 'transfer' ? 'selected' : '' }}>Transfer Rekening Bank</option>
+                                                                <select name="payment_method" id="payment_method" style="width: 100%; padding: 8px; border: 1px solid #ccc;">
+                                                                    <option value="wa" {{ old('payment_method', $order->payment_method) == 'wa' ? 'selected' : '' }}>WhatsApp</option>
+                                                                    <option value="cod" {{ old('payment_method', $order->payment_method) == 'cod' ? 'selected' : '' }}>Cash On Delivery (COD)</option>
+                                                                    <option value="transfer" {{ old('payment_method', $order->payment_method) == 'transfer' ? 'selected' : '' }}>Transfer Rekening Bank</option>
                                                                 </select>
                                                             </div>
                                                             <div>
@@ -845,7 +924,11 @@
                                                                 <label class="block text-sm font-medium text-gray-700 text-left">Status Pembayaran</label>
                                                                 <select name="payment_status" class="w-full border border-gray-300 rounded-md px-3 py-2">
                                                                     <option value="pending" {{ old('payment_status', $order->payment_status) == 'pending' ? 'selected' : '' }}>Belum Dibayar</option>
+                                                                    <option value="waiting_confirmation" {{ old('payment_status', $order->payment_status) == 'waiting_confirmation' ? 'selected' : '' }}>Menunggu Verifikasi</option>
                                                                     <option value="paid" {{ old('payment_status', $order->payment_status) == 'paid' ? 'selected' : '' }}>Sudah Dibayar</option>
+                                                                    <option value="rejected" {{ old('payment_status', $order->payment_status) == 'rejected' ? 'selected' : '' }}>Bukti Ditolak</option>
+                                                                    <option value="expired" {{ old('payment_status', $order->payment_status) == 'expired' ? 'selected' : '' }}>Kadaluarsa</option>
+                                                                    <option value="canceled" {{ old('payment_status', $order->payment_status) == 'canceled' ? 'selected' : '' }}>Dibatalkan</option>
                                                                 </select>
                                                             </div>
                                                             
@@ -863,7 +946,7 @@
                                                             <div>
                                                                 <label class="block text-sm font-medium text-gray-700 text-left">Terbayar Pada :</label>
                                                                 <input type="datetime-local" name="paid_at"
-                                                                value="{{ old('paid_at', \Carbon\Carbon::parse($order->paid_at)->format('Y-m-d\TH:i')) }}"
+                                                                value="{{ old('paid_at', $order->paid_at ? \Carbon\Carbon::parse($order->paid_at)->format('Y-m-d\TH:i') : '') }}"
                                                                 class="w-full border border-gray-300 rounded-md px-3 py-2 focus:ring focus:ring-blue-200" />
                                                             
                                                             </div>
@@ -995,8 +1078,13 @@
         </div>
 
         <!-- Pagination -->
-        <div class="mt-4">
-            {{ $orders->links('vendor.pagination.custom') }}
+        <div class="mt-4 flex flex-col sm:flex-row justify-between items-center gap-3">
+            <div class="text-xs text-gray-500 font-medium">
+                Menampilkan <span class="font-bold text-gray-700">{{ $orders->firstItem() ?? 0 }}</span> - <span class="font-bold text-gray-700">{{ $orders->lastItem() ?? 0 }}</span> dari <span class="font-bold text-gray-700">{{ $orders->total() }}</span> pesanan ({{ $orders->perPage() }} per halaman)
+            </div>
+            <div>
+                {{ $orders->links('vendor.pagination.custom') }}
+            </div>
         </div>
     </div>
 </div>

@@ -10,7 +10,8 @@ import 'review_order_screen.dart';
 
 class HistoryScreen extends StatefulWidget {
   final bool showBackButton;
-  const HistoryScreen({super.key, this.showBackButton = true});
+  final bool isActive;
+  const HistoryScreen({super.key, this.showBackButton = true, this.isActive = true});
 
   @override
   State<HistoryScreen> createState() => _HistoryScreenState();
@@ -27,6 +28,14 @@ class _HistoryScreenState extends State<HistoryScreen> {
   void initState() {
     super.initState();
     _fetchOrderHistory();
+  }
+
+  @override
+  void didUpdateWidget(covariant HistoryScreen oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (widget.isActive && !oldWidget.isActive) {
+      _fetchOrderHistory();
+    }
   }
 
   Future<void> _fetchOrderHistory() async {
@@ -87,19 +96,19 @@ class _HistoryScreenState extends State<HistoryScreen> {
   Color _getStatusColor(dynamic order) {
     final status = (order['status'] ?? '').toString().toLowerCase();
     final paymentStatus = (order['payment_status'] ?? '').toString().toLowerCase();
-    final hasProof = order['bukti_transfer'] != null && order['bukti_transfer'].toString().isNotEmpty;
+    final hasProof = order['bukti_transfer'] != null && order['bukti_transfer'].toString().trim().isNotEmpty;
 
     if (status == 'canceled' || paymentStatus == 'expired') {
       return Colors.red;
     }
-    if (paymentStatus == 'waiting_confirmation' || (hasProof && paymentStatus != 'paid' && status != 'paid')) {
-      return Colors.blue.shade700;
+    if (paymentStatus == 'paid' || status == 'paid' || status == 'completed' || status == 'shipped' || status == 'dikirim' || status == 'selesai') {
+      return wowinGreen;
     }
     if (paymentStatus == 'rejected') {
       return Colors.deepOrange;
     }
-    if (paymentStatus == 'paid' || status == 'paid' || status == 'completed' || status == 'dikirim' || status == 'selesai') {
-      return wowinGreen;
+    if (paymentStatus == 'waiting_confirmation' || hasProof) {
+      return Colors.blue.shade700;
     }
     return Colors.orange;
   }
@@ -107,22 +116,25 @@ class _HistoryScreenState extends State<HistoryScreen> {
   String _getStatusText(dynamic order) {
     final status = (order['status'] ?? '').toString().toLowerCase();
     final paymentStatus = (order['payment_status'] ?? '').toString().toLowerCase();
-    final hasProof = order['bukti_transfer'] != null && order['bukti_transfer'].toString().isNotEmpty;
+    final hasProof = order['bukti_transfer'] != null && order['bukti_transfer'].toString().trim().isNotEmpty;
 
     if (status == 'canceled' || paymentStatus == 'expired') {
       return 'DIBATALKAN';
     }
-    if (paymentStatus == 'waiting_confirmation' || (hasProof && paymentStatus != 'paid' && status != 'paid')) {
-      return 'MENUNGGU VERIFIKASI';
+    if (status == 'completed' || status == 'selesai') {
+      return 'SELESAI';
+    }
+    if (status == 'shipped' || status == 'dikirim') {
+      return 'DIKIRIM';
+    }
+    if (paymentStatus == 'paid' || status == 'paid') {
+      return 'LUNAS';
     }
     if (paymentStatus == 'rejected') {
       return 'BUKTI DITOLAK';
     }
-    if (paymentStatus == 'paid' || status == 'paid' || status == 'completed' || status == 'selesai') {
-      return 'LUNAS / SELESAI';
-    }
-    if (status == 'shipped' || status == 'dikirim') {
-      return 'DIKIRIM';
+    if (paymentStatus == 'waiting_confirmation' || hasProof) {
+      return 'MENUNGGU VERIFIKASI';
     }
     return 'BELUM BAYAR';
   }
@@ -147,23 +159,64 @@ class _HistoryScreenState extends State<HistoryScreen> {
       ),
       body: _isLoading
           ? const Center(child: CircularProgressIndicator(color: wowinGreen))
-          : _errorMessage != null
-          ? Center(child: Text(_errorMessage!, style: const TextStyle(color: Colors.grey)))
-          : _orders.isEmpty
-          ? Center(
-        child: Column(
-          mainAxisAlignment: MainAxisAlignment.center,
-          children: [
-            Icon(Icons.receipt_long_outlined, size: 80, color: Colors.grey[300]),
-            const SizedBox(height: 16),
-            Text('Belum ada riwayat pesanan', style: TextStyle(fontSize: 16, color: Colors.grey[600])),
-          ],
-        ),
-      )
           : RefreshIndicator(
         color: wowinGreen,
         onRefresh: _fetchOrderHistory,
-        child: ListView.builder(
+        child: _errorMessage != null
+            ? ListView(
+                physics: const AlwaysScrollableScrollPhysics(),
+                children: [
+                  SizedBox(
+                    height: MediaQuery.of(context).size.height * 0.6,
+                    child: Center(
+                      child: Padding(
+                        padding: const EdgeInsets.all(24),
+                        child: Column(
+                          mainAxisAlignment: MainAxisAlignment.center,
+                          children: [
+                            Icon(Icons.wifi_off_rounded, size: 56, color: Colors.grey[400]),
+                            const SizedBox(height: 12),
+                            Text(_errorMessage!, textAlign: TextAlign.center, style: const TextStyle(color: Colors.grey)),
+                            const SizedBox(height: 16),
+                            ElevatedButton.icon(
+                              onPressed: () {
+                                setState(() => _isLoading = true);
+                                _fetchOrderHistory();
+                              },
+                              icon: const Icon(Icons.refresh, size: 16, color: Colors.white),
+                              label: const Text('Coba Lagi', style: TextStyle(color: Colors.white, fontWeight: FontWeight.bold)),
+                              style: ElevatedButton.styleFrom(backgroundColor: wowinGreen),
+                            ),
+                          ],
+                        ),
+                      ),
+                    ),
+                  ),
+                ],
+              )
+            : _orders.isEmpty
+            ? ListView(
+                physics: const AlwaysScrollableScrollPhysics(),
+                children: [
+                  SizedBox(
+                    height: MediaQuery.of(context).size.height * 0.6,
+                    child: Center(
+                      child: Column(
+                        mainAxisAlignment: MainAxisAlignment.center,
+                        children: [
+                          Icon(Icons.receipt_long_outlined, size: 80, color: Colors.grey[300]),
+                          const SizedBox(height: 16),
+                          Text('Belum ada riwayat pesanan', style: TextStyle(fontSize: 16, color: Colors.grey[600])),
+                          const SizedBox(height: 6),
+                          Text('Tarik ke bawah untuk menyegarkan', style: TextStyle(fontSize: 12, color: Colors.grey[400])),
+                        ],
+                      ),
+                    ),
+                  ),
+                ],
+              )
+            : ListView.builder(
+          physics: const AlwaysScrollableScrollPhysics(),
           padding: const EdgeInsets.all(16),
           itemCount: _orders.length,
           itemBuilder: (context, index) {
@@ -269,7 +322,7 @@ class _HistoryScreenState extends State<HistoryScreen> {
                                 Text('Total Belanja', style: TextStyle(color: Colors.grey[500], fontSize: 12)),
                                 const SizedBox(height: 4),
                                 Text(
-                                  'Rp ${order['total'] ?? 0}',
+                                  'Rp ${NumberFormat('#,###', 'id_ID').format(num.tryParse(order['total']?.toString() ?? '0') ?? 0)}',
                                   style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 16, color: Colors.orange),
                                 ),
                               ],
@@ -277,7 +330,7 @@ class _HistoryScreenState extends State<HistoryScreen> {
                             Row(
                               mainAxisSize: MainAxisSize.min,
                               children: [
-                                if (['selesai', 'completed', 'lunas', 'dikirim'].contains((order['status'] ?? '').toString().toLowerCase())) ...[
+                                if (['selesai', 'completed', 'lunas', 'dikirim', 'paid', 'shipped'].contains((order['status'] ?? '').toString().toLowerCase())) ...[
                                   OutlinedButton.icon(
                                     onPressed: () async {
                                       final refreshed = await Navigator.push(

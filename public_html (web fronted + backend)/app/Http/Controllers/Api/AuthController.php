@@ -4,6 +4,7 @@ namespace App\Http\Controllers\Api;
 
 use App\Http\Controllers\Controller;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Hash;
 use Illuminate\Support\Facades\Mail;
 use Illuminate\Support\Carbon;
@@ -48,34 +49,37 @@ class AuthController extends Controller
             $fotoProfilePath = $file->storeAs('foto_profile', $fileName, 'public');
         }
 
-        $user = User::create([
-            'username' => $validated["username"],
-            'nama_lengkap' => $validated["nama_lengkap"],
-            'email' => $validated["email"],
-            'password' => Hash::make($validated["password"]),
-            'role' => 'member',
-            'status_aktif' => 'tidak aktif',
-            'foto_profile' => $fotoProfilePath,
-            'kantor_cabang' => $validated["kantor_cabang"],
-            'last_login_at' => Carbon::now('Asia/Jakarta'),
-            'login_streak' => 1,
-            'total_points' => 100,
-            'points_today' => 100,
-        ]);
+        $kodeOtp = (string) random_int(100000, 999999);
 
-        Membership::create([
-            'user_id' => $user->id,
-            'nama_toko' => $validated["nama_toko"],
-            'alamat' => $validated["alamat"],
-            'no_hp' => $validated["no_hp"],
-            'nama_sales' => $validated["nama_sales"],
-        ]);
+        $user = DB::transaction(function () use ($validated, $fotoProfilePath, $kodeOtp) {
+            $user = User::create([
+                'username' => $validated["username"],
+                'nama_lengkap' => $validated["nama_lengkap"],
+                'email' => $validated["email"],
+                'password' => Hash::make($validated["password"]),
+                'role' => 'member',
+                'status_aktif' => 'tidak aktif',
+                'foto_profile' => $fotoProfilePath,
+                'kantor_cabang' => $validated["kantor_cabang"],
+                'last_login_at' => Carbon::now('Asia/Jakarta'),
+                'login_streak' => 1,
+                'total_points' => 100,
+                'points_today' => 100,
+            ]);
 
-        // --- TAMBAHAN BARU: Buat OTP untuk pendaftar ---
-        $kodeOtp = rand(100000, 999999);
-        $user->otp = $kodeOtp;
-        $user->save();
-        // -----------------------------------------------
+            Membership::create([
+                'user_id' => $user->id,
+                'nama_toko' => $validated["nama_toko"],
+                'alamat' => $validated["alamat"],
+                'no_hp' => $validated["no_hp"],
+                'nama_sales' => $validated["nama_sales"] ?? null,
+            ]);
+
+            $user->otp = $kodeOtp;
+            $user->save();
+
+            return $user;
+        });
 
         // Kirim WelcomeEmail berisi OTP
         try {
@@ -116,6 +120,8 @@ class AuthController extends Controller
         if (is_null($user->email_verified_at) && $user->status_aktif == 'tidak aktif') {
             return response()->json([
                 'status' => 'error',
+                'requires_otp' => true,
+                'email' => $user->email,
                 'message' => 'Akun belum aktif. Silakan verifikasi OTP.' 
             ], 403);
         }
@@ -143,7 +149,7 @@ class AuthController extends Controller
         if (!$lastLogin) {
             $user->login_streak = 1;
             $user->points_today = 100;
-            $user->total_points = 100;
+            $user->total_points = ($user->total_points ?? 0) + 100;
             $message = 'Selamat! Anda mendapatkan 100 poin tambahan hari ini.';
         } else {
             $lastLoginDate = Carbon::parse($lastLogin)->setTimezone('Asia/Jakarta')->startOfDay();
@@ -323,10 +329,11 @@ class AuthController extends Controller
             return response()->json(['status' => 'error', 'message' => 'Kode OTP salah atau tidak valid.'], 400);
         }
 
-        // Jika cocok, ubah password dan bersihkan kolom OTP
+        // Jika cocok, ubah password, bersihkan kolom OTP, dan cabut token lama
         $user->password = \Illuminate\Support\Facades\Hash::make($request->password);
         $user->otp = null;
         $user->save();
+        $user->tokens()->delete();
 
         return response()->json([
             'status' => 'success',
@@ -336,8 +343,18 @@ class AuthController extends Controller
 
     public function logout(Request $request)
     {
-        // Hapus token yang sedang digunakan
-        $request->user()->currentAccessToken()->delete();
+        $user = $request->user();
+        if ($user) {
+            // Kosongkan FCM token agar perangkat yang logout tidak lagi menerima push notif akun lama
+            $user->fcm_token = null;
+            $user->save();
+
+            // Hapus token yang sedang digunakan
+            $token = $user->currentAccessToken();
+            if ($token) {
+                $token->delete();
+            }
+        }
 
         return response()->json([
             'status' => 'success',
@@ -484,46 +501,58 @@ class AuthController extends Controller
         ], 200);
     }
     
-    // --- FUNGSI BARU UNTUK MEMPROSES KLAIM POIN HARIAN DARI FLUTTER (ANTI-EXPLOIT) ---
+    // --- FUNGSI BARU UNTUK MEMPROSES KLAIM POIN HARIAN DARI FLUTTER (ANTI-EXPLOIT & ATOMIK) ---
     public function claimDailyReward(Request $request)
     {
-        $user = $request->user();
+        $userId = $request->user()->id;
         $now = Carbon::now('Asia/Jakarta');
         $today = $now->toDateString();
+        $cacheKey = 'claimed_daily_reward_' . $userId . '_' . $today;
 
-        // 1. Cek apakah user sudah mengklaim reward hari ini (cek database & cache)
-        $alreadyClaimed = false;
-        if ($user->last_daily_claim_at && Carbon::parse($user->last_daily_claim_at)->setTimezone('Asia/Jakarta')->toDateString() === $today) {
-            $alreadyClaimed = true;
-        }
+        $result = DB::transaction(function () use ($userId, $now, $today, $cacheKey) {
+            $lockedUser = User::where('id', $userId)->lockForUpdate()->firstOrFail();
 
-        $cacheKey = 'claimed_daily_reward_' . $user->id . '_' . $today;
-        if (cache()->has($cacheKey)) {
-            $alreadyClaimed = true;
-        }
+            $alreadyClaimed = false;
+            if ($lockedUser->last_daily_claim_at && Carbon::parse($lockedUser->last_daily_claim_at)->setTimezone('Asia/Jakarta')->toDateString() === $today) {
+                $alreadyClaimed = true;
+            }
+            if (cache()->has($cacheKey)) {
+                $alreadyClaimed = true;
+            }
 
-        if ($alreadyClaimed) {
+            if ($alreadyClaimed) {
+                return [
+                    'claimed' => false,
+                    'points' => $lockedUser->total_points ?? $lockedUser->points_today,
+                ];
+            }
+
+            $rewardPoints = 100;
+            $lockedUser->points_today = $rewardPoints;
+            $lockedUser->total_points = ($lockedUser->total_points ?? 0) + $rewardPoints;
+            $lockedUser->last_daily_claim_at = $now;
+            $lockedUser->save();
+
+            cache()->put($cacheKey, true, $now->copy()->endOfDay());
+
+            return [
+                'claimed' => true,
+                'points' => $lockedUser->total_points,
+            ];
+        });
+
+        if (!$result['claimed']) {
             return response()->json([
                 'status' => 'error',
                 'message' => 'Anda sudah mengklaim reward harian hari ini. Silakan kembali besok setelah jam 12 malam!',
-                'new_points' => $user->total_points ?? $user->points_today
+                'new_points' => $result['points']
             ], 400);
         }
-
-        // 2. Tambahkan poin reward (100 poin)
-        $rewardPoints = 100;
-        $user->points_today = $rewardPoints;
-        $user->total_points = ($user->total_points ?? 0) + $rewardPoints;
-        $user->last_daily_claim_at = $now;
-        $user->save();
-
-        // 3. Tandai sudah klaim untuk hari ini (kedaluwarsa pukul 23:59:59 WIB)
-        cache()->put($cacheKey, true, $now->copy()->endOfDay());
 
         return response()->json([
             'status' => 'success',
             'message' => 'Selamat! Reward harian 100 poin berhasil diklaim.',
-            'new_points' => $user->total_points
+            'new_points' => $result['points']
         ], 200);
     }
     /**
@@ -539,20 +568,29 @@ class AuthController extends Controller
 
         $user = $request->user();
 
-        // Buat data membership baru dan langsung set statusnya jadi 'pending'
+        if ($user->membership && $user->membership->status_acc === 'approved') {
+            return response()->json([
+                'success' => false,
+                'message' => 'Akun Anda sudah berstatus Mitra aktif.'
+            ], 400);
+        }
+
+        // Buat data membership baru dan set statusnya jadi 'pending'
         \App\Models\Membership::updateOrCreate(
             ['user_id' => $user->id],
             [
                 'nama_toko' => $request->nama_toko,
                 'no_hp' => $request->no_hp,
                 'alamat' => $request->alamat,
-                'level_membership' => 'bronze',
+                'level_membership' => $user->membership?->level_membership ?? 'bronze',
                 'status_acc' => 'pending' // Masuk antrean Super Admin
             ]
         );
 
-        // Ubah role menjadi member agar muncul di Dasbor Master Member
-        $user->update(['role' => 'member']);
+        // Jangan turunkan role admin / super_admin jika mengetes endpoint ini
+        if (!in_array($user->role, ['admin', 'super_admin'], true)) {
+            $user->update(['role' => 'member']);
+        }
 
         return response()->json([
             'success' => true,

@@ -4,6 +4,7 @@ namespace App\Models;
 
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Storage;
 use Carbon\Carbon;
 
@@ -44,6 +45,8 @@ class Order extends Model
         'jnt_des_code',
         'total_weight_kg',
         'shipping_cost',
+        'shipping_discount',
+        'voucher_code',
         'shipping_status',
         'payment_deadline',
         'rejection_reason',
@@ -55,35 +58,60 @@ class Order extends Model
     ];
 
     /**
-     * Otomatis membatalkan pesanan transfer pending yang telah melewati batas waktu (payment_deadline)
-     * dan mengembalikan poin loyalitas pengguna jika ada yang terpotong.
+     * Otomatis membatalkan pesanan transfer yang BELUM dibayar (bukti transfer belum diunggah)
+     * setelah melewati batas waktu (payment_deadline), lalu mengembalikan poin loyalitas secara atomik.
+     * Pesanan yang sudah memiliki bukti transfer (waiting_confirmation / rejected) TIDAK dibatalkan otomatis
+     * agar verifikasi pembayaran sepenuhnya berada di kendali Admin.
      */
     public static function cancelExpiredOrders(): int
     {
-        $expiredOrders = self::where('status', 'pending')
+        $expiredIds = self::where('status', 'pending')
             ->where('payment_method', 'transfer')
+            ->where('payment_status', 'pending')
             ->where(function ($q) {
-                $q->where('payment_status', 'pending')
-                  ->orWhere('payment_status', 'rejected');
+                $q->whereNull('bukti_transfer')
+                  ->orWhere('bukti_transfer', '');
             })
-            ->whereNull('bukti_transfer')
             ->whereNotNull('payment_deadline')
             ->where('payment_deadline', '<', now())
-            ->get();
+            ->pluck('id');
 
         $count = 0;
-        foreach ($expiredOrders as $order) {
-            if ($order->points_used > 0 && $order->user) {
-                $order->user->increment('total_points', $order->points_used);
-            }
+        foreach ($expiredIds as $orderId) {
+            $canceled = DB::transaction(function () use ($orderId) {
+                $order = self::where('id', $orderId)->lockForUpdate()->first();
+                if (
+                    !$order ||
+                    $order->status !== 'pending' ||
+                    $order->payment_method !== 'transfer' ||
+                    $order->payment_status !== 'pending' ||
+                    !empty($order->bukti_transfer) ||
+                    !$order->payment_deadline ||
+                    !now()->isAfter($order->payment_deadline)
+                ) {
+                    return false;
+                }
 
-            $order->update([
-                'status' => 'canceled',
-                'payment_status' => 'expired',
-                'shipping_status' => 'Dibatalkan Otomatis',
-                'catatan' => trim(($order->catatan ? $order->catatan . "\n" : '') . '[Sistem: Pesanan dibatalkan otomatis karena melewati batas waktu pembayaran 24 jam.]'),
-            ]);
-            $count++;
+                if ($order->points_used > 0) {
+                    $user = User::where('id', $order->user_id)->lockForUpdate()->first();
+                    if ($user) {
+                        $user->increment('total_points', $order->points_used);
+                    }
+                }
+
+                $order->update([
+                    'status' => 'canceled',
+                    'payment_status' => 'expired',
+                    'shipping_status' => 'Dibatalkan Otomatis',
+                    'catatan' => trim(($order->catatan ? $order->catatan . "\n" : '') . '[Sistem: Pesanan dibatalkan otomatis karena bukti transfer belum diunggah dalam 24 jam.]'),
+                ]);
+
+                return true;
+            });
+
+            if ($canceled) {
+                $count++;
+            }
         }
 
         return $count;
@@ -91,14 +119,19 @@ class Order extends Model
 
     /**
      * Menghapus file fisik bukti transfer dan mengosongkan kolom bukti_transfer
-     * untuk pesanan yang usianya sudah melewati batas bulan tertentu (default: 6 bulan).
-     * Berkas fisik dihapus dari disk storage, sedangkan data transaksi & keuangan tetap utuh.
+     * untuk pesanan yang sudah final dan usianya melewati batas bulan tertentu (default: 6 bulan).
+     * Pesanan yang masih menunggu konfirmasi admin tidak disentuh.
      */
     public static function cleanupOldProofs(int $months = 6): int
     {
         $cutoff = Carbon::now()->subMonths($months);
         $orders = self::whereNotNull('bukti_transfer')
+            ->where('bukti_transfer', '!=', '')
             ->where('created_at', '<', $cutoff)
+            ->where(function ($q) {
+                $q->whereIn('status', ['paid', 'shipped', 'completed', 'canceled'])
+                  ->orWhereIn('payment_status', ['paid', 'expired', 'canceled']);
+            })
             ->get();
 
         $count = 0;

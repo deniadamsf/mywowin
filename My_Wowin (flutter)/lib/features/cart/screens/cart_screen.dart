@@ -187,14 +187,26 @@ class _CartScreenState extends ConsumerState<CartScreen> {
 
         // Fallback formula jika data berat di database belum terisi:
         if (beratGram <= 0) {
-          final double isiMl = double.tryParse(product['isi_ml']?.toString() ?? '') ?? 0.0;
-          if (isiMl >= 5000) {
-            beratGram = (isiMl * 1.15).roundToDouble();
-          } else if (isiMl > 0) {
-            beratGram = (isiMl * 1.2).roundToDouble();
-            if (beratGram < 200.0) beratGram = 200.0;
+          final double isiVal = double.tryParse(product['isi_ml']?.toString() ?? '') ?? 0.0;
+          final String satuan = (product['satuan_isi'] ?? 'ml').toString().toLowerCase();
+          if (satuan == 'gr' || satuan == 'g') {
+            if (isiVal >= 5000) {
+              beratGram = (isiVal * 1.05).roundToDouble();
+            } else if (isiVal > 0) {
+              beratGram = (isiVal * 1.15).roundToDouble();
+              if (beratGram < 150.0) beratGram = 150.0;
+            } else {
+              beratGram = 500.0;
+            }
           } else {
-            beratGram = 500.0;
+            if (isiVal >= 5000) {
+              beratGram = (isiVal * 1.15).roundToDouble();
+            } else if (isiVal > 0) {
+              beratGram = (isiVal * 1.2).roundToDouble();
+              if (beratGram < 200.0) beratGram = 200.0;
+            } else {
+              beratGram = 500.0;
+            }
           }
         }
 
@@ -358,7 +370,51 @@ class _CartScreenState extends ConsumerState<CartScreen> {
             final double totalWeightKg = _calculateTotalWeight(cartItems);
             final int roundedWeight = totalWeightKg.ceil();
             final double shippingCost = _calculateShippingCost(totalWeightKg, currentShippingAddress);
-            
+
+            // Hitung Diskon Grosir Karton Membership (harus selaras 100% dengan backend Api/OrderController::getDiscountData)
+            double memberDiscountPercent = 0.0;
+            double memberDiscountAmount = 0.0;
+            final bool isMembershipApproved = membership is Map &&
+                (membership['status_acc']?.toString().toLowerCase() == 'approved');
+            if (isMembershipApproved) {
+              final String mLevel = (membership['level_membership'] ?? '').toString().toLowerCase();
+              const Map<String, Map<int, double>> discountSchema = {
+                'bronze': {10: 0.015, 20: 0.02, 30: 0.025, 50: 0.045},
+                'silver': {10: 0.0185, 20: 0.026, 30: 0.031, 50: 0.051},
+                'gold': {10: 0.0195, 20: 0.032, 30: 0.037, 50: 0.057},
+                'platinum': {10: 0.0205, 20: 0.033, 30: 0.043, 50: 0.063},
+                'diamond': {10: 0.0255, 20: 0.043, 30: 0.058, 50: 0.083},
+              };
+              final levelMap = discountSchema[mLevel];
+              if (levelMap != null) {
+                int kartonQty = 0;
+                double kartonSubtotal = 0.0;
+                for (final item in cartItems) {
+                  final bool isBundling = item['bundling_id'] != null || item['bundling'] != null;
+                  final String unit = (item['unit'] ?? '').toString().toLowerCase();
+                  if (!isBundling && unit == 'karton') {
+                    final int qty = int.tryParse((item['quantity'] ?? 0).toString()) ?? 0;
+                    final double price = double.tryParse((item['price'] ?? 0).toString()) ?? 0.0;
+                    kartonQty += qty;
+                    kartonSubtotal += (price * qty);
+                  }
+                }
+                double rate = 0.0;
+                if (kartonQty >= 50) {
+                  rate = levelMap[50] ?? 0.0;
+                } else if (kartonQty >= 30) {
+                  rate = levelMap[30] ?? 0.0;
+                } else if (kartonQty >= 20) {
+                  rate = levelMap[20] ?? 0.0;
+                } else if (kartonQty >= 10) {
+                  rate = levelMap[10] ?? 0.0;
+                }
+                memberDiscountPercent = rate * 100;
+                memberDiscountAmount = kartonSubtotal * rate;
+              }
+            }
+            final double totalAfterMemberDiscount = (totalBelanja - memberDiscountAmount).clamp(0.0, double.infinity);
+
             // Evaluasi Voucher Diskon Ongkir J&T Express
             final bool isVoucherActive = _shippingVoucher.isActive;
             final bool isVoucherEligible = isVoucherActive && totalBelanja >= _shippingVoucher.minPurchase;
@@ -366,7 +422,7 @@ class _CartScreenState extends ConsumerState<CartScreen> {
                 ? (shippingCost >= _shippingVoucher.discountAmount ? _shippingVoucher.discountAmount : shippingCost)
                 : 0.0;
             final double netShippingCost = (shippingCost - shippingDiscount).clamp(0.0, double.infinity);
-            final double totalBeforeDiscount = totalBelanja + netShippingCost;
+            final double totalBeforeDiscount = totalAfterMemberDiscount + netShippingCost;
             final double pointDiscount = (usePoints && _userPoints > 0)
                 ? (_userPoints > totalBeforeDiscount ? totalBeforeDiscount : _userPoints.toDouble())
                 : 0.0;
@@ -779,7 +835,7 @@ class _CartScreenState extends ConsumerState<CartScreen> {
                                     style: TextStyle(fontWeight: FontWeight.bold, fontSize: 13, color: Color(0xFF5D4037)),
                                   ),
                                   Text(
-                                    'Tersedia: $_userPoints Poin (Hemat ${_currencyFormat.format(_userPoints > totalBelanja ? totalBelanja : _userPoints)})',
+                                    'Tersedia: $_userPoints Poin (Hemat ${_currencyFormat.format(_userPoints > totalBeforeDiscount ? totalBeforeDiscount : _userPoints)})',
                                     style: TextStyle(fontSize: 11, color: Colors.grey.shade700),
                                   ),
                                 ],
@@ -878,6 +934,22 @@ class _CartScreenState extends ConsumerState<CartScreen> {
                               Text(_currencyFormat.format(totalBelanja), style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w600)),
                             ],
                           ),
+                          if (memberDiscountAmount > 0) ...[
+                            const SizedBox(height: 6),
+                            Row(
+                              mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                              children: [
+                                Text(
+                                  'Diskon Member $levelMembership (${memberDiscountPercent.toStringAsFixed(memberDiscountPercent % 1 == 0 ? 0 : 2)}%)',
+                                  style: const TextStyle(fontSize: 12, color: wowinGreen, fontWeight: FontWeight.w600),
+                                ),
+                                Text(
+                                  '- ${_currencyFormat.format(memberDiscountAmount)}',
+                                  style: const TextStyle(fontSize: 12, color: wowinGreen, fontWeight: FontWeight.bold),
+                                ),
+                              ],
+                            ),
+                          ],
                           const SizedBox(height: 6),
                           Row(
                             mainAxisAlignment: MainAxisAlignment.spaceBetween,
@@ -905,9 +977,9 @@ class _CartScreenState extends ConsumerState<CartScreen> {
                                   ),
                                   const SizedBox(height: 2),
                                   Text(
-                                    _isJatimDanMadura(alamatPengiriman)
+                                    _isJatimDanMadura(currentShippingAddress)
                                         ? 'Tarif VIP J&T Jawara ${_currencyFormat.format(_shippingVoucher.baseRatePerKg)}/Kg (Jatim & Madura)'
-                                        : (_isPulauJawa(alamatPengiriman)
+                                        : (_isPulauJawa(currentShippingAddress)
                                             ? 'Tarif VIP J&T Jawara ${_currencyFormat.format(_shippingVoucher.rateJawaNonJatim)}/Kg (Pulau Jawa)'
                                             : 'Tarif Reguler Luar P. Jawa'),
                                     style: TextStyle(fontSize: 10, color: Colors.grey.shade600),
@@ -1067,7 +1139,7 @@ class _CartScreenState extends ConsumerState<CartScreen> {
           'use_points': usePoints ? '1' : '0',
           'alamat': shippingAddress,
         },
-      ).timeout(const Duration(seconds: 8));
+      ).timeout(const Duration(seconds: 20));
 
       final data = json.decode(response.body);
 

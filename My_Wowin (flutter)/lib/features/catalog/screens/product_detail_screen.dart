@@ -185,6 +185,13 @@ class _ProductDetailScreenState extends ConsumerState<ProductDetailScreen> {
                     product['nama_produk'] ?? 'Nama Produk',
                     style: const TextStyle(fontSize: 20, fontWeight: FontWeight.bold, height: 1.3, color: WowinColors.textPrimary),
                   ),
+                  if (product['isi_ml'] != null && product['isi_ml'].toString().isNotEmpty) ...[
+                    const SizedBox(height: 4),
+                    Text(
+                      'Ukuran: ${product['isi_ml']} ${(product['satuan_isi'] ?? 'ml')}',
+                      style: const TextStyle(fontSize: 13, fontWeight: FontWeight.w600, color: WowinColors.textSecondary),
+                    ),
+                  ],
                   const SizedBox(height: 6),
                   Row(
                     children: [
@@ -308,8 +315,8 @@ class _ProductDetailScreenState extends ConsumerState<ProductDetailScreen> {
                   _buildSpecRow('Isi per Karton', '${product['isi_karton'] ?? '-'} pcs'),
                   const Divider(height: 18),
                   _buildSpecRow(
-                    'Volume / Berat',
-                    '${product['isi_ml'] != null ? '${product['isi_ml']} ml' : '-'} / ${product['berat'] != null && double.tryParse(product['berat'].toString()) != null && double.parse(product['berat'].toString()) > 0 ? '${double.parse(product['berat'].toString()).toInt()} gr' : '-'}',
+                    'Isi Bersih / Berat Kotor',
+                    '${product['isi_ml'] != null ? '${product['isi_ml']} ${(product['satuan_isi'] ?? 'ml')}' : '-'} / ${product['berat'] != null && double.tryParse(product['berat'].toString()) != null && double.parse(product['berat'].toString()) > 0 ? '${double.parse(product['berat'].toString()).toInt()} gr' : '-'}',
                   ),
                   const Divider(height: 18),
                   _buildSpecRow('No. BPOM', product['no_bpom'] ?? '-'),
@@ -430,9 +437,15 @@ class _ProductDetailScreenState extends ConsumerState<ProductDetailScreen> {
                                     CircleAvatar(
                                       radius: 14,
                                       backgroundColor: wowinGreen.withValues(alpha: 0.1),
-                                      child: Text(
-                                        (rev['user_name'] ?? 'U').toString().substring(0, 1).toUpperCase(),
-                                        style: const TextStyle(fontSize: 11, fontWeight: FontWeight.bold, color: wowinGreen),
+                                      child: Builder(
+                                        builder: (_) {
+                                          final rawName = (rev['user_name'] ?? 'U').toString().trim();
+                                          final initial = rawName.isNotEmpty ? rawName.substring(0, 1).toUpperCase() : 'U';
+                                          return Text(
+                                            initial,
+                                            style: const TextStyle(fontSize: 11, fontWeight: FontWeight.bold, color: wowinGreen),
+                                          );
+                                        },
                                       ),
                                     ),
                                     const SizedBox(width: 8),

@@ -43,6 +43,7 @@ class _ForgotPasswordScreenState extends State<ForgotPasswordScreen> {
 
   // --- FUNGSI MENGHITUNG MUNDUR TIMER ---
   void _startResendTimer() {
+    if (!mounted) return;
     setState(() {
       _resendTimer = 60;
       _canResend = false;
@@ -50,6 +51,10 @@ class _ForgotPasswordScreenState extends State<ForgotPasswordScreen> {
 
     _timer?.cancel();
     _timer = Timer.periodic(const Duration(seconds: 1), (timer) {
+      if (!mounted) {
+        timer.cancel();
+        return;
+      }
       if (_resendTimer > 0) {
         setState(() {
           _resendTimer--;
@@ -77,17 +82,17 @@ class _ForgotPasswordScreenState extends State<ForgotPasswordScreen> {
         Uri.parse('$baseUrl/forgot-password-otp'),
         headers: {'Accept': 'application/json'},
         body: {'email': _emailController.text.trim()},
-      );
+      ).timeout(const Duration(seconds: 12));
       final data = json.decode(response.body);
 
       if (response.statusCode == 200) {
+        if (!mounted) return;
         setState(() {
           _isOtpSent = true;
         });
 
         _startResendTimer(); // Mulai timer 60 detik di sini!
 
-        if (!mounted) return;
         ScaffoldMessenger.of(context).showSnackBar(
           SnackBar(content: Text(data['message'] ?? 'OTP terkirim!'), backgroundColor: wowinGreen),
         );
@@ -97,9 +102,14 @@ class _ForgotPasswordScreenState extends State<ForgotPasswordScreen> {
       }
     } catch (e) {
       if (!mounted) return;
-      ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text('Error Server: $e'), backgroundColor: Colors.red, duration: const Duration(seconds: 10)));
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(
+          content: Text('Terjadi kesalahan jaringan. Periksa koneksi internet Anda.'),
+          backgroundColor: Colors.red,
+        ),
+      );
     } finally {
-      setState(() => _isLoading = false);
+      if (mounted) setState(() => _isLoading = false);
     }
   }
 
@@ -124,7 +134,7 @@ class _ForgotPasswordScreenState extends State<ForgotPasswordScreen> {
           'password': _passwordController.text,
           'password_confirmation': _confirmPasswordController.text,
         },
-      );
+      ).timeout(const Duration(seconds: 12));
 
       final data = json.decode(response.body);
 
@@ -142,7 +152,7 @@ class _ForgotPasswordScreenState extends State<ForgotPasswordScreen> {
       if (!mounted) return;
       ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('Terjadi kesalahan jaringan.'), backgroundColor: Colors.red));
     } finally {
-      setState(() => _isLoading = false);
+      if (mounted) setState(() => _isLoading = false);
     }
   }
 

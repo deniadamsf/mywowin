@@ -49,6 +49,7 @@ class _CatalogScreenState extends ConsumerState<CatalogScreen> {
   List<dynamic> _heroList = [];
   List<dynamic> _bundlingList = [];
   bool _isLoadingBanners = true;
+  bool _isRewardPopupOpen = false;
   String _userPoints = '0';
   String _userName = 'Mitra Wowin';
   int _currentBannerIndex = 0;
@@ -74,9 +75,8 @@ class _CatalogScreenState extends ConsumerState<CatalogScreen> {
     _startBannerTimer();
     _fetchBanners();
     WidgetsBinding.instance.addPostFrameCallback((_) {
-      _checkDailyReward();
       ref.read(cartProvider.notifier).fetchCart();
-      _fetchUserPoints();
+      _fetchUserPoints(checkDailyReward: true);
     });
   }
 
@@ -102,19 +102,6 @@ class _CatalogScreenState extends ConsumerState<CatalogScreen> {
     super.dispose();
   }
 
-  Future<void> _checkDailyReward() async {
-    final prefs = await SharedPreferences.getInstance();
-    final token = prefs.getString('auth_token');
-    if (token == null) return;
-
-    final String today = DateTime.now().toIso8601String().substring(0, 10);
-    final String? lastClaimDate = prefs.getString('last_reward_claim_date');
-
-    if (lastClaimDate != today) {
-      _showRewardPopup();
-    }
-  }
-
   Future<void> _fetchBanners() async {
     // 1. Muat dari Cache Lokal terlebih dahulu agar instan
     final cachedHeroes = await CacheService.getHeroes();
@@ -137,15 +124,13 @@ class _CatalogScreenState extends ConsumerState<CatalogScreen> {
       final heroRes = await http.get(Uri.parse('$baseUrl/heroes'), headers: {'Accept': 'application/json'}).timeout(const Duration(seconds: 6));
       final bundleRes = await http.get(Uri.parse('$baseUrl/bundlings'), headers: {'Accept': 'application/json'}).timeout(const Duration(seconds: 6));
 
+      // Sinkronkan kategori dari cache/payload katalog (menghindari panggilan 404 ke /categories)
       try {
-        final catRes = await http.get(Uri.parse('$baseUrl/categories'), headers: {'Accept': 'application/json'}).timeout(const Duration(seconds: 6));
-        if (catRes.statusCode == 200) {
-          final catData = json.decode(catRes.body);
-          if (catData['data'] != null && catData['data'].isNotEmpty) {
-            final cats = catData['data'] as List<dynamic>;
-            _categoryList = [{'name': 'Semua Produk'}, ...cats];
-            await CacheService.saveCategories(cats);
-          }
+        final cachedCatalog = await CacheService.getCatalog();
+        final catalogCats = cachedCatalog?['categories'];
+        if (catalogCats is List && catalogCats.isNotEmpty) {
+          _categoryList = [{'name': 'Semua Produk'}, ...catalogCats];
+          await CacheService.saveCategories(catalogCats);
         }
       } catch (_) {}
 
@@ -173,19 +158,19 @@ class _CatalogScreenState extends ConsumerState<CatalogScreen> {
     }
   }
 
-  Future<void> _fetchUserPoints() async {
+  Future<void> _fetchUserPoints({bool checkDailyReward = false}) async {
+    final prefs = await SharedPreferences.getInstance();
+    final token = prefs.getString('auth_token');
+    if (token == null || token.isEmpty) return;
+
     // 1. Muat profil offline dari cache jika ada
     final cachedProfile = await CacheService.getUserProfile();
     if (cachedProfile != null && mounted) {
       setState(() {
         _userPoints = cachedProfile['total_points']?.toString() ?? '0';
-        _userName = cachedProfile['name'] ?? 'Mitra Wowin';
+        _userName = (cachedProfile['nama_lengkap'] ?? cachedProfile['name'] ?? 'Mitra Wowin').toString();
       });
     }
-
-    final prefs = await SharedPreferences.getInstance();
-    final token = prefs.getString('auth_token');
-    if (token == null) return;
 
     try {
       final response = await http.get(
@@ -195,18 +180,21 @@ class _CatalogScreenState extends ConsumerState<CatalogScreen> {
 
       if (response.statusCode == 200) {
         final data = json.decode(response.body);
-        if (data['data'] != null) {
-          await CacheService.saveUserProfile(data['data']);
+        final profileData = data['data'];
+        if (profileData != null) {
+          await CacheService.saveUserProfile(profileData);
         }
-        if (mounted) {
+        if (mounted && profileData != null) {
           setState(() {
-            _userPoints = data['data']['total_points']?.toString() ?? '0';
-            _userName = data['data']['name'] ?? 'Mitra Wowin';
+            _userPoints = profileData['total_points']?.toString() ?? '0';
+            _userName = (profileData['nama_lengkap'] ?? profileData['name'] ?? 'Mitra Wowin').toString();
           });
 
-          if (data['data']['has_claimed_daily_today'] == true) {
-            final String today = DateTime.now().toIso8601String().substring(0, 10);
-            prefs.setString('last_reward_claim_date', today);
+          final String today = DateTime.now().toIso8601String().substring(0, 10);
+          if (profileData['has_claimed_daily_today'] == true) {
+            await prefs.setString('last_reward_claim_date', today);
+          } else if (checkDailyReward && prefs.getString('last_reward_claim_date') != today) {
+            _showRewardPopup();
           }
         }
       }
@@ -216,125 +204,147 @@ class _CatalogScreenState extends ConsumerState<CatalogScreen> {
   }
 
   void _showRewardPopup() {
+    if (_isRewardPopupOpen || !mounted) return;
+    _isRewardPopupOpen = true;
+
     showDialog(
       context: context,
       barrierDismissible: false,
-      builder: (BuildContext context) {
-        return Dialog(
-          shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(24)),
-          elevation: 12,
-          child: Container(
-            padding: const EdgeInsets.all(24),
-            decoration: BoxDecoration(color: Colors.white, borderRadius: BorderRadius.circular(24)),
-            child: Column(
-              mainAxisSize: MainAxisSize.min,
-              children: [
-                Align(
-                  alignment: Alignment.topRight,
-                  child: GestureDetector(
-                    onTap: () => Navigator.pop(context),
-                    child: Container(
-                      padding: const EdgeInsets.all(4),
-                      decoration: BoxDecoration(color: Colors.grey.shade100, shape: BoxShape.circle),
-                      child: Icon(Icons.close, color: Colors.grey[600], size: 20),
+      builder: (BuildContext dialogContext) {
+        bool isClaiming = false;
+        return StatefulBuilder(
+          builder: (context, setDialogState) {
+            return Dialog(
+              shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(24)),
+              elevation: 12,
+              child: Container(
+                padding: const EdgeInsets.all(24),
+                decoration: BoxDecoration(color: Colors.white, borderRadius: BorderRadius.circular(24)),
+                child: Column(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    Align(
+                      alignment: Alignment.topRight,
+                      child: GestureDetector(
+                        onTap: isClaiming ? null : () => Navigator.pop(dialogContext),
+                        child: Container(
+                          padding: const EdgeInsets.all(4),
+                          decoration: BoxDecoration(color: Colors.grey.shade100, shape: BoxShape.circle),
+                          child: Icon(Icons.close, color: Colors.grey[600], size: 20),
+                        ),
+                      ),
                     ),
-                  ),
-                ),
-                Container(
-                  padding: const EdgeInsets.all(20),
-                  decoration: BoxDecoration(
-                    gradient: WowinGradients.goldBadge,
-                    shape: BoxShape.circle,
-                    boxShadow: [
-                      BoxShadow(
-                        color: WowinColors.gold.withValues(alpha: 0.35),
-                        blurRadius: 16,
-                        offset: const Offset(0, 4),
-                      )
-                    ],
-                  ),
-                  child: const Icon(Icons.monetization_on, color: Colors.white, size: 50),
-                ),
-                const SizedBox(height: 20),
-                const Text(
-                  'Klaim Poin Harian Mitra!',
-                  style: TextStyle(fontSize: 20, fontWeight: FontWeight.bold, color: WowinColors.textPrimary),
-                  textAlign: TextAlign.center,
-                ),
-                const SizedBox(height: 10),
-                Text(
-                  'Selamat! Anda mendapatkan +100 koin loyalitas hari ini. Kumpulkan dan tukarkan dengan berbagai hadiah reward eksklusif dari Wowin Food! Poin direset setiap jam 12 malam.',
-                  style: TextStyle(fontSize: 13.5, color: Colors.grey[600], height: 1.45),
-                  textAlign: TextAlign.center,
-                ),
-                const SizedBox(height: 24),
-                SizedBox(
-                  width: double.infinity,
-                  child: ElevatedButton(
-                    onPressed: () async {
-                      final prefs = await SharedPreferences.getInstance();
-                      final token = prefs.getString('auth_token');
-                      if (token == null) return;
+                    Container(
+                      padding: const EdgeInsets.all(20),
+                      decoration: BoxDecoration(
+                        gradient: WowinGradients.goldBadge,
+                        shape: BoxShape.circle,
+                        boxShadow: [
+                          BoxShadow(
+                            color: WowinColors.gold.withValues(alpha: 0.35),
+                            blurRadius: 16,
+                            offset: const Offset(0, 4),
+                          )
+                        ],
+                      ),
+                      child: const Icon(Icons.monetization_on, color: Colors.white, size: 50),
+                    ),
+                    const SizedBox(height: 20),
+                    const Text(
+                      'Klaim Poin Harian Mitra!',
+                      style: TextStyle(fontSize: 20, fontWeight: FontWeight.bold, color: WowinColors.textPrimary),
+                      textAlign: TextAlign.center,
+                    ),
+                    const SizedBox(height: 10),
+                    Text(
+                      'Selamat! Anda mendapatkan +100 koin loyalitas hari ini. Kumpulkan dan tukarkan dengan berbagai hadiah reward eksklusif dari Wowin Food! Poin direset setiap jam 12 malam.',
+                      style: TextStyle(fontSize: 13.5, color: Colors.grey[600], height: 1.45),
+                      textAlign: TextAlign.center,
+                    ),
+                    const SizedBox(height: 24),
+                    SizedBox(
+                      width: double.infinity,
+                      child: ElevatedButton(
+                        onPressed: isClaiming ? null : () async {
+                          final messenger = ScaffoldMessenger.of(this.context);
+                          setDialogState(() => isClaiming = true);
+                          final prefs = await SharedPreferences.getInstance();
+                          final token = prefs.getString('auth_token');
+                          if (token == null) {
+                            if (dialogContext.mounted) setDialogState(() => isClaiming = false);
+                            return;
+                          }
 
-                      try {
-                        final response = await http.post(
-                          Uri.parse('$baseUrl/claim-reward'),
-                          headers: {
-                            'Accept': 'application/json',
-                            'Authorization': 'Bearer $token'
-                          },
-                        );
+                          try {
+                            final response = await http.post(
+                              Uri.parse('$baseUrl/claim-reward'),
+                              headers: {
+                                'Accept': 'application/json',
+                                'Authorization': 'Bearer $token'
+                              },
+                            ).timeout(const Duration(seconds: 10));
 
-                        if (response.statusCode == 200) {
-                          final String today = DateTime.now().toIso8601String().substring(0, 10);
-                          await prefs.setString('last_reward_claim_date', today);
-                          await _fetchUserPoints();
+                            if (response.statusCode == 200) {
+                              final String today = DateTime.now().toIso8601String().substring(0, 10);
+                              await prefs.setString('last_reward_claim_date', today);
+                              await _fetchUserPoints();
 
-                          if (context.mounted) {
-                            Navigator.pop(context);
-                            final data = json.decode(response.body);
-                            ScaffoldMessenger.of(context).showSnackBar(
-                              SnackBar(
-                                content: Text(data['message'] ?? 'Hore! +100 Koin harian berhasil diklaim!', style: const TextStyle(fontWeight: FontWeight.bold)),
-                                backgroundColor: wowinGreen,
-                                duration: const Duration(seconds: 3),
-                              ),
+                              if (dialogContext.mounted) {
+                                Navigator.pop(dialogContext);
+                              }
+                              final data = json.decode(response.body);
+                              messenger.showSnackBar(
+                                SnackBar(
+                                  content: Text(data['message'] ?? 'Hore! +100 Koin harian berhasil diklaim!', style: const TextStyle(fontWeight: FontWeight.bold)),
+                                  backgroundColor: wowinGreen,
+                                  duration: const Duration(seconds: 3),
+                                ),
+                              );
+                            } else {
+                              final String today = DateTime.now().toIso8601String().substring(0, 10);
+                              await prefs.setString('last_reward_claim_date', today);
+                              if (dialogContext.mounted) {
+                                Navigator.pop(dialogContext);
+                              }
+                              final data = json.decode(response.body);
+                              messenger.showSnackBar(
+                                SnackBar(content: Text(data['message'] ?? 'Reward harian sudah diklaim untuk hari ini.')),
+                              );
+                            }
+                          } catch (e) {
+                            if (dialogContext.mounted) {
+                              setDialogState(() => isClaiming = false);
+                            }
+                            messenger.showSnackBar(
+                              const SnackBar(content: Text('Terjadi kesalahan jaringan.')),
                             );
                           }
-                        } else {
-                          final String today = DateTime.now().toIso8601String().substring(0, 10);
-                          await prefs.setString('last_reward_claim_date', today);
-                          if (context.mounted) {
-                            Navigator.pop(context);
-                            final data = json.decode(response.body);
-                            ScaffoldMessenger.of(context).showSnackBar(
-                              SnackBar(content: Text(data['message'] ?? 'Reward harian sudah diklaim untuk hari ini.')),
-                            );
-                          }
-                        }
-                      } catch (e) {
-                        if (context.mounted) {
-                          ScaffoldMessenger.of(context).showSnackBar(
-                            const SnackBar(content: Text('Terjadi kesalahan jaringan.')),
-                          );
-                        }
-                      }
-                    },
-                    style: ElevatedButton.styleFrom(
-                      backgroundColor: wowinGreen,
-                      padding: const EdgeInsets.symmetric(vertical: 15),
-                      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
-                      elevation: 2,
+                        },
+                        style: ElevatedButton.styleFrom(
+                          backgroundColor: wowinGreen,
+                          padding: const EdgeInsets.symmetric(vertical: 15),
+                          shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
+                          elevation: 2,
+                        ),
+                        child: isClaiming
+                            ? const SizedBox(
+                                height: 20,
+                                width: 20,
+                                child: CircularProgressIndicator(color: Colors.white, strokeWidth: 2),
+                              )
+                            : const Text('Klaim +100 Poin Sekarang', style: TextStyle(fontSize: 15, fontWeight: FontWeight.bold, color: Colors.white)),
+                      ),
                     ),
-                    child: const Text('Klaim +100 Poin Sekarang', style: TextStyle(fontSize: 15, fontWeight: FontWeight.bold, color: Colors.white)),
-                  ),
+                  ],
                 ),
-              ],
-            ),
-          ),
+              ),
+            );
+          },
         );
       },
-    );
+    ).whenComplete(() {
+      _isRewardPopupOpen = false;
+    });
   }
 
   void _onBottomNavTapped(int index) {
@@ -439,12 +449,17 @@ class _CatalogScreenState extends ConsumerState<CatalogScreen> {
                       itemCount: notifs.length,
                       itemBuilder: (context, index) {
                         final notif = notifs[index];
+                        final notifData = (notif is Map && notif['data'] is Map)
+                            ? notif['data'] as Map
+                            : (notif is Map ? notif : const {});
+                        final rawTime = notif is Map ? notif['created_at']?.toString() ?? '' : '';
+                        final formattedTime = rawTime.length >= 10 ? rawTime.substring(0, 10) : (rawTime.isNotEmpty ? rawTime : 'Baru saja');
                         return _buildNotificationItem(
                           icon: Icons.notifications_active_outlined,
                           color: wowinGreen,
-                          title: notif['title'] ?? 'Info Pesanan',
-                          subtitle: notif['message'] ?? 'Ada pembaruan status pada akun Anda.',
-                          time: notif['created_at'] != null ? notif['created_at'].toString().substring(0, 10) : 'Baru saja',
+                          title: (notifData['title'] ?? notif['title'] ?? 'Info Pesanan').toString(),
+                          subtitle: (notifData['message'] ?? notif['message'] ?? 'Ada pembaruan status pada akun Anda.').toString(),
+                          time: formattedTime,
                         );
                       },
                     );
@@ -516,6 +531,22 @@ class _CatalogScreenState extends ConsumerState<CatalogScreen> {
 
   @override
   Widget build(BuildContext context) {
+    ref.listen<AuthState>(authProvider, (prev, next) {
+      final wasAuth = prev?.isAuthenticated ?? false;
+      if (!wasAuth && next.isAuthenticated) {
+        _fetchUserPoints(checkDailyReward: true);
+        ref.read(cartProvider.notifier).fetchCart();
+      } else if (wasAuth && !next.isAuthenticated) {
+        if (mounted) {
+          setState(() {
+            _userPoints = '0';
+            _userName = 'Mitra Wowin';
+            _selectedIndex = 0;
+          });
+        }
+      }
+    });
+
     final authState = ref.watch(authProvider);
 
     return PopScope(
@@ -540,12 +571,12 @@ class _CatalogScreenState extends ConsumerState<CatalogScreen> {
 
             // Tab 2: Riwayat Pesanan
             authState.isAuthenticated
-                ? const HistoryScreen(showBackButton: false)
+                ? HistoryScreen(showBackButton: false, isActive: _selectedIndex == 2)
                 : _buildLoginRequiredView('Riwayat Pesanan', Icons.receipt_long_rounded),
 
             // Tab 3: Akun & Membership
             authState.isAuthenticated
-                ? const ProfileScreen(showBackButton: false)
+                ? ProfileScreen(showBackButton: false, isActive: _selectedIndex == 3)
                 : _buildLoginRequiredView('Profil Mitra', Icons.person_outline_rounded),
           ],
         ),
@@ -1527,6 +1558,13 @@ class _CatalogScreenState extends ConsumerState<CatalogScreen> {
                               overflow: TextOverflow.ellipsis,
                               style: const TextStyle(fontSize: 12.5, height: 1.2, fontWeight: FontWeight.bold, color: WowinColors.textPrimary),
                             ),
+                            if (product['isi_ml'] != null && product['isi_ml'].toString().isNotEmpty) ...[
+                              const SizedBox(height: 2),
+                              Text(
+                                '${product['isi_ml']} ${(product['satuan_isi'] ?? 'ml')}',
+                                style: const TextStyle(fontSize: 10.5, fontWeight: FontWeight.w500, color: WowinColors.textSecondary),
+                              ),
+                            ],
                             const SizedBox(height: 4),
                             Text(
                               _currencyFormat.format(hargaPcs),

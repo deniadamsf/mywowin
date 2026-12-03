@@ -19,94 +19,66 @@ class JntService
     }
 
     /**
+     * Daftar kode destinasi J&T Express untuk wilayah Jawa Timur & Madura
+     */
+    private const JATIM_MADURA_CODES = [
+        'TGK', 'TLA', 'KDR', 'BLT', 'NGK', 'MDN', 'MTX', 'PNO', 'BJE',
+        'TBN', 'LMG', 'MJK', 'JBG', 'SUB', 'SDA', 'GSK', 'MLG', 'PSR',
+        'PRO', 'LMJ', 'JBR', 'BWS', 'SBD', 'BWX', 'SPG', 'PKS',
+    ];
+
+    /**
+     * Daftar kode destinasi J&T Express untuk wilayah Pulau Jawa Non-Jatim (Jateng, DIY, Jabar, DKI, Banten)
+     */
+    private const JAWA_NON_JATIM_CODES = [
+        'JKT', 'BGR', 'DPK', 'TGR', 'BKS', 'SEG', 'CIL', 'RKS',
+        'BDO', 'CIM', 'SUM', 'GRT', 'CJR', 'SMI', 'KRW', 'PWK',
+        'SBG', 'CRN', 'IDM', 'SRG', 'KDS', 'JPR', 'PTI', 'PKL',
+        'TGL', 'BRB', 'CLP', 'SOC', 'SUJ', 'KAA', 'SRN', 'BYL',
+        'KLT', 'JOG', 'SLM', 'BTL',
+    ];
+
+    /**
      * Cek apakah alamat tujuan berada di Jawa Timur & Madura (Paket VIP Jawara Rp 4.500/kg)
      */
-    public static function isJatimDanMadura(?string $alamat): bool
+    public static function isJatimDanMadura(?string $alamat, ?string $userBranch = null): bool
     {
-        if (empty($alamat) || trim($alamat) === '-') {
-            return true; // Default basis operasional Wowin (Trenggalek, Jatim)
-        }
-
-        $alamatLower = strtolower($alamat);
-
-        $kataKunciJatimMadura = [
-            // Wilayah & Provinsi
-            'jawa timur', 'jawatimur', 'jatim', 'madura',
-            // Pulau Madura (4 Kabupaten)
-            'bangkalan', 'sampang', 'pamekasan', 'sumenep',
-            // Kota & Kabupaten di Jawa Timur
-            'surabaya', 'sby', 'sidoarjo', 'sda', 'gresik', 'mojokerto', 'jombang',
-            'lamongan', 'tuban', 'bojonegoro', 'madiun', 'magetan',
-            'ngawi', 'ponorogo', 'pacitan', 'kediri', 'nganjuk',
-            'blitar', 'tulungagung', 'trenggalek', 'malang', 'mlg', 'batu',
-            'pasuruan', 'probolinggo', 'lumajang', 'jember', 'bondowoso',
-            'situbondo', 'banyuwangi', 'bwi'
-        ];
-
-        foreach ($kataKunciJatimMadura as $kw) {
-            if (str_contains($alamatLower, $kw)) {
-                return true;
-            }
-        }
-
-        return false;
+        return self::determineShippingZone($alamat, $userBranch) === 'jatim_madura';
     }
 
     /**
      * Cek apakah alamat tujuan berada di Pulau Jawa
      */
-    public static function isPulauJawa(?string $alamat): bool
+    public static function isPulauJawa(?string $alamat, ?string $userBranch = null): bool
     {
-        if (empty($alamat) || trim($alamat) === '-') {
-            return true;
-        }
-
-        if (self::isJatimDanMadura($alamat)) {
-            return true;
-        }
-
-        $alamatLower = strtolower($alamat);
-
-        $kataKunciJawaLainnya = [
-            // Provinsi
-            'jawa tengah', 'jawatengah', 'jateng', 'jawa barat', 'jawabarat', 'jabar',
-            'dki jakarta', 'jakarta', 'jaksel', 'jakbar', 'jaktim', 'jakpus', 'jakut',
-            'banten', 'yogyakarta', 'jogja', 'diy',
-            // Jawa Tengah & DIY
-            'semarang', 'smg', 'solo', 'surakarta', 'slo', 'kudus', 'pati', 'jepara',
-            'demak', 'salatiga', 'magelang', 'klaten', 'boyolali', 'sukoharjo',
-            'karanganyar', 'wonogiri', 'sragen', 'purwodadi', 'grobogan', 'rembang',
-            'blora', 'kendal', 'batang', 'pekalongan', 'pemalang', 'tegal', 'brebes',
-            'cilacap', 'banyumas', 'purwokerto', 'purbalingga', 'banjarnegara',
-            'kebumen', 'purworejo', 'wonosobo', 'temanggung',
-            'sleman', 'bantul', 'gunungkidul', 'kulon progo',
-            // Jawa Barat, Banten & DKI
-            'bandung', 'bdg', 'cimahi', 'bogor', 'bgr', 'depok', 'bekasi', 'bks', 'cirebon', 'crb', 'sukabumi',
-            'tasikmalaya', 'garut', 'subang', 'purwakarta', 'karawang', 'ciamis',
-            'kuningan', 'majalengka', 'sumedang', 'indramayu', 'cianjur', 'pangandaran',
-            'tangerang', 'tangsel', 'serang', 'cilegon', 'lebak', 'pandeglang',
-            'cikarang', 'tambun', 'cibinong', 'kartasura', 'ungaran'
-        ];
-
-        foreach ($kataKunciJawaLainnya as $kw) {
-            if (str_contains($alamatLower, $kw)) {
-                return true;
-            }
-        }
-
-        return false;
+        return self::determineShippingZone($alamat, $userBranch) !== 'luar_jawa';
     }
 
     /**
      * Tentukan kode zona pengiriman: 'jatim_madura', 'jawa_non_jatim', atau 'luar_jawa'
+     * Terintegrasi penuh dengan resolveDestinationAndArea() dan kantor_cabang mitra.
      */
-    public static function determineShippingZone(?string $alamat): string
+    public static function determineShippingZone(?string $alamat, ?string $userBranch = null): string
     {
-        if (self::isJatimDanMadura($alamat)) {
+        $cleanAlamat = trim((string) ($alamat ?? ''));
+        $cleanBranch = trim((string) ($userBranch ?? ''));
+
+        if (($cleanAlamat === '' || $cleanAlamat === '-') && $cleanBranch === '') {
             return 'jatim_madura';
-        } elseif (self::isPulauJawa($alamat)) {
+        }
+
+        // Gunakan mesin resolusi destinasi J&T yang mengenali kota, kabupaten, kecamatan, perumahan, dan cabang mitra
+        $resolved = self::resolveDestinationAndArea($cleanAlamat, $cleanBranch ?: null);
+        $desCode = $resolved['destination_code'] ?? 'TGK';
+
+        if (in_array($desCode, self::JATIM_MADURA_CODES, true)) {
+            return 'jatim_madura';
+        }
+
+        if (in_array($desCode, self::JAWA_NON_JATIM_CODES, true)) {
             return 'jawa_non_jatim';
         }
+
         return 'luar_jawa';
     }
 
@@ -126,11 +98,21 @@ class JntService
         }
 
         // Fallback formula jika data berat di database belum terisi:
-        $ml = (float) ($product->isi_ml ?? 0);
-        if ($ml >= 5000) {
-            return (float) round($ml * 1.15);
-        } elseif ($ml > 0) {
-            return (float) max(200.0, round($ml * 1.2));
+        $isi = (float) ($product->isi_ml ?? 0);
+        $satuan = strtolower($product->satuan_isi ?? 'ml');
+
+        if ($satuan === 'gr' || $satuan === 'g') {
+            if ($isi >= 5000) {
+                return (float) round($isi * 1.05);
+            } elseif ($isi > 0) {
+                return (float) max(150.0, round($isi * 1.15));
+            }
+        } else {
+            if ($isi >= 5000) {
+                return (float) round($isi * 1.15);
+            } elseif ($isi > 0) {
+                return (float) max(200.0, round($isi * 1.2));
+            }
         }
 
         return 500.0;
@@ -238,10 +220,10 @@ class JntService
      * - Luar Jawa: Rp 25.000 / Kg
      * Serta evaluasi voucher diskon ongkir (Rp 4.500 untuk min belanja Rp 10.000).
      */
-    public static function calculateShippingCost(float $weightKg, ?string $alamat, float $subtotal = 0.0): array
+    public static function calculateShippingCost(float $weightKg, ?string $alamat, float $subtotal = 0.0, ?string $userBranch = null): array
     {
         $weightRounded = (int) ceil($weightKg);
-        $zone = self::determineShippingZone($alamat);
+        $zone = self::determineShippingZone($alamat, $userBranch);
 
         $voucher = class_exists(\App\Models\ShippingVoucher::class) ? \App\Models\ShippingVoucher::getActiveVoucher() : null;
         $rateJatimMadura = $voucher ? (float)$voucher->base_rate_per_kg : (float)config('jnt.vip_jawara_jatim_madura', 4500);
@@ -266,6 +248,7 @@ class JntService
         $discountOngkir = 0.0;
         $voucherApplied = false;
         $voucherCode = null;
+        $voucherName = $voucher ? $voucher->name : 'Voucher Gratis Ongkir';
         $shortfall = 0.0;
 
         if ($voucher) {
@@ -293,6 +276,7 @@ class JntService
             'net_shipping_cost' => $netCost,
             'voucher_applied' => $voucherApplied,
             'voucher_code' => $voucherCode,
+            'voucher_name' => $voucherName,
             'voucher_shortfall' => $shortfall,
             'voucher_min_purchase' => $voucher ? $voucher->min_purchase : 10000.0,
             'voucher_discount_amount' => $voucher ? $voucher->discount_amount : 4500.0,
@@ -306,10 +290,10 @@ class JntService
     public static function createOrder(Order $order): array
     {
         try {
-            $key = config('jnt.key');
-            $username = config('jnt.username');
-            $apiKey = config('jnt.api_key');
-            $endpoint = config('jnt.order_endpoint');
+            $key = config('jnt.key') ?: env('JNT_ORDER_KEY', '');
+            $username = config('jnt.username') ?: env('JNT_USERNAME', '');
+            $apiKey = config('jnt.api_key') ?: env('JNT_API_KEY', '');
+            $endpoint = config('jnt.order_endpoint') ?: env('JNT_ORDER_ENDPOINT', 'https://ecommerce.jntexpress.id/jts-idn-ecommerce-api/api/order/create');
 
             if (empty($key) || empty($username) || empty($apiKey) || empty($endpoint)) {
                 return [
@@ -328,18 +312,21 @@ class JntService
 
             // Hitung berat
             $weightKg = self::calculateTotalWeight($order);
-            $weightCeil = (int) ceil($weightKg);
+            $weightCeil = (int) max(1, ceil($weightKg));
 
             // Bersihkan data penerima
             $user = $order->user;
             $receiverName = $user->nama_lengkap ?? 'Mitra Pelanggan Wowin';
-            $rawPhone = $user->membership->no_hp ?? $user->no_telp ?? '0812106600';
-            $receiverPhone = preg_replace('/[^0-9]/', '', $rawPhone);
+            $rawPhone = $user->membership->no_hp ?? $user->no_telp ?? null;
+            if (empty($rawPhone) && preg_match('/(\b08\d{8,12}\b|\b628\d{8,12}\b)/', ($order->alamat . ' ' . ($order->catatan ?? '')), $phoneMatches)) {
+                $rawPhone = $phoneMatches[1];
+            }
+            $receiverPhone = preg_replace('/[^0-9]/', '', (string)$rawPhone);
             if (str_starts_with($receiverPhone, '0')) {
                 $receiverPhone = '62' . substr($receiverPhone, 1);
             }
             if (empty($receiverPhone)) {
-                $receiverPhone = '62812106600';
+                $receiverPhone = '6281216301220';
             }
 
             $receiverAddress = !empty($order->alamat) ? $order->alamat : 'Alamat mitra belum dilengkapi';
@@ -358,7 +345,7 @@ class JntService
             }
 
             // Susun nama barang
-            $itemNames = $order->orderItems->pluck('product_name')->filter()->take(3)->implode(', ');
+            $itemNames = $order->orderItems ? $order->orderItems->pluck('product_name')->filter()->take(3)->implode(', ') : '';
             if (empty($itemNames)) {
                 $itemNames = 'Produk Wowin Food';
             }
@@ -366,24 +353,30 @@ class JntService
             // Order ID unik (disertai timestamp unik agar re-generate pasca batal resi tidak ditolak J&T)
             $orderId = 'WOWIN-' . $order->id . '-' . strtoupper(substr(md5($order->invoice_number . '-' . now()->timestamp), 0, 6));
 
+            $shipperName = config('jnt.shipper.name') ?: env('JNT_SHIPPER_NAME', 'PT WOWIN PURNOMO PUTERA');
+            $shipperContact = config('jnt.shipper.contact') ?: env('JNT_SHIPPER_CONTACT', 'William Purnomo');
+            $shipperPhone = config('jnt.shipper.phone') ?: env('JNT_SHIPPER_PHONE', '081216301220');
+            $shipperAddr = config('jnt.shipper.address') ?: env('JNT_SHIPPER_ADDRESS', 'Jl. Raya No. KM 07, Duwet, Ngetal, Kec. Pogalan, Kab. Trenggalek, Jawa Timur 66371');
+            $originCode = config('jnt.shipper.origin_code') ?: env('JNT_SHIPPER_ORIGIN_CODE', 'TGK');
+
             $orderData = [
                 'detail' => [
                     [
                         'username' => $username,
                         'api_key' => $apiKey,
                         'orderid' => $orderId,
-                        'shipper_name' => config('jnt.shipper.name', 'PT WOWIN PURNOMO PUTERA'),
-                        'shipper_contact' => config('jnt.shipper.contact', 'William Purnomo'),
-                        'shipper_phone' => config('jnt.shipper.phone', '081216301220'),
-                        'shipper_addr' => config('jnt.shipper.address', 'Jl. Raya No. KM 07, Duwet, Ngetal, Kec. Pogalan, Trenggalek'),
-                        'origin_code' => config('jnt.shipper.origin_code', 'TGK'),
+                        'shipper_name' => $shipperName,
+                        'shipper_contact' => $shipperContact,
+                        'shipper_phone' => $shipperPhone,
+                        'shipper_addr' => $shipperAddr,
+                        'origin_code' => $originCode,
                         'receiver_name' => $receiverName,
                         'receiver_phone' => $receiverPhone,
                         'receiver_addr' => $receiverAddress,
                         'receiver_zip' => $receiverZip,
                         'destination_code' => $destinationCode,
                         'receiver_area' => $receiverArea,
-                        'qty' => (string) ($order->orderItems->sum('quantity') ?: 1),
+                        'qty' => (string) (($order->orderItems ? $order->orderItems->sum('quantity') : 1) ?: 1),
                         'weight' => (string) $weightCeil,
                         'goodsdesc' => 'Produk Wowin Food (Grosir)',
                         'servicetype' => '1', // 1: EZ (Standar E-Commerce J&T)
@@ -416,34 +409,39 @@ class JntService
             if ($response->successful()) {
                 $result = $response->json();
                 
-                if (isset($result['success']) && $result['success'] === true && !empty($result['detail'])) {
-                    $detail = $result['detail'][0];
-                    if (($detail['status'] ?? '') === 'Sukses') {
-                        $awbNo = $detail['awb_no'] ?? null;
-                        $desCode = $detail['desCode'] ?? null;
+                if (is_array($result)) {
+                    if (isset($result['success']) && $result['success'] === true && !empty($result['detail'])) {
+                        $detail = $result['detail'][0];
+                        if (($detail['status'] ?? '') === 'Sukses') {
+                            $awbNo = $detail['awb_no'] ?? null;
+                            $desCode = $detail['desCode'] ?? null;
 
-                        // Simpan ke database order
-                        $order->update([
-                            'no_resi' => $awbNo,
-                            'jnt_order_id' => $orderId,
-                            'jnt_des_code' => $desCode,
-                            'shipping_courier' => 'J&T Express (EZ)',
-                            'shipping_status' => 'Menunggu Pickup',
-                            'total_weight_kg' => $weightKg,
-                            'status' => 'shipped', // Otomatis tandai dikirim
-                        ]);
+                            // Simpan ke database order
+                            $order->update([
+                                'no_resi' => $awbNo,
+                                'jnt_order_id' => $orderId,
+                                'jnt_des_code' => $desCode,
+                                'shipping_courier' => 'J&T Express (EZ)',
+                                'shipping_status' => 'Menunggu Pickup',
+                                'total_weight_kg' => $weightKg,
+                                'status' => 'shipped', // Otomatis tandai dikirim
+                            ]);
 
-                        return [
-                            'success' => true,
-                            'awb_no' => $awbNo,
-                            'des_code' => $desCode,
-                            'order_id' => $orderId,
-                            'message' => "Nomor Resi J&T ($awbNo) berhasil diterbitkan!"
-                        ];
-                    } else {
-                        $reason = $detail['reason'] ?? 'Gagal memproses order J&T.';
-                        return ['success' => false, 'message' => "J&T menolak order: $reason"];
+                            return [
+                                'success' => true,
+                                'awb_no' => $awbNo,
+                                'des_code' => $desCode,
+                                'order_id' => $orderId,
+                                'message' => "Nomor Resi J&T ($awbNo) berhasil diterbitkan!"
+                            ];
+                        } else {
+                            $reason = $detail['reason'] ?? $result['desc'] ?? 'Gagal memproses order J&T.';
+                            return ['success' => false, 'message' => "J&T menolak order: $reason"];
+                        }
                     }
+
+                    $desc = $result['desc'] ?? $result['message'] ?? 'Respon tidak valid dari gateway J&T.';
+                    return ['success' => false, 'message' => "J&T Gateway: $desc"];
                 }
             }
 
@@ -470,10 +468,10 @@ class JntService
                 return ['success' => false, 'message' => 'Order ini belum memiliki ID Order J&T.'];
             }
 
-            $key = config('jnt.key');
-            $username = config('jnt.username');
-            $apiKey = config('jnt.api_key');
-            $endpoint = config('jnt.cancel_endpoint');
+            $key = config('jnt.key') ?: env('JNT_ORDER_KEY', '');
+            $username = config('jnt.username') ?: env('JNT_USERNAME', '');
+            $apiKey = config('jnt.api_key') ?: env('JNT_API_KEY', '');
+            $endpoint = config('jnt.cancel_endpoint') ?: env('JNT_CANCEL_ENDPOINT', 'https://api.jet.co.id/jts-idn-ecommerce-api/api/order/cancel');
 
             $cancelData = [
                 'detail' => [
@@ -503,7 +501,7 @@ class JntService
                         'jnt_des_code' => null,
                         'jnt_order_id' => null,
                         'shipping_status' => 'Resi Dibatalkan',
-                        'status' => 'paid',
+                        'status' => ($order->payment_status === 'paid') ? 'paid' : 'pending',
                     ]);
 
                     return [
@@ -557,9 +555,9 @@ class JntService
         }
 
         $trackingUrl = self::getTrackingUrl($noResi);
-        $username = config('jnt.username', 'SUB-PT-WOWINFOOD');
-        $password = config('jnt.track_password', '8yz0HYv4puRV');
-        $endpoint = config('jnt.track_endpoint', 'https://secure-jk.jet.co.id/jandt-order-web/track/trackAction!tracking.action');
+        $username = config('jnt.username') ?: env('JNT_USERNAME', '');
+        $password = config('jnt.track_password') ?: env('JNT_TRACK_PASSWORD', '');
+        $endpoint = config('jnt.track_endpoint') ?: env('JNT_TRACK_ENDPOINT', 'https://secure-jk.jet.co.id/jandt-order-web/track/trackAction!tracking.action');
 
         $jntCheckpoints = [];
         $apiSuccess = false;
@@ -633,7 +631,7 @@ class JntService
                 'order' => $order ? [
                     'id' => $order->id,
                     'invoice_number' => $order->invoice_number,
-                    'recipient_name' => $order->user?->name ?? 'Pelanggan',
+                    'recipient_name' => $order->user?->nama_lengkap ?? $order->user?->username ?? 'Pelanggan',
                     'alamat' => $order->alamat,
                 ] : null,
             ];
@@ -739,6 +737,7 @@ class JntService
     public static function resolveDestinationAndArea(string $address, ?string $userBranch = null): array
     {
         $addr = strtolower($address);
+        $branchNormalized = !empty($userBranch) ? strtolower(trim($userBranch)) : '';
 
         // 1. Kasus khusus / disambiguasi nama kecamatan/wilayah yang sama di berbagai kota
         if (str_contains($addr, 'gondang')) {
@@ -748,15 +747,22 @@ class JntService
             if (str_contains($addr, 'mojokerto') || str_contains($addr, 'mjk')) {
                 return ['destination_code' => 'MJK', 'receiver_area' => 'MJK001'];
             }
-            if (str_contains($addr, 'tulungagung') || str_contains($addr, 'tla')) {
+            if (str_contains($addr, 'tulungagung') || str_contains($addr, 'tla') || preg_match('/\b(662\d{2})\b/', $addr)) {
                 return ['destination_code' => 'TLA', 'receiver_area' => 'TLA001'];
             }
             if (str_contains($addr, 'sragen')) {
-                return ['destination_code' => 'SOC', 'receiver_area' => 'SOC001'];
+                return ['destination_code' => 'SRN', 'receiver_area' => 'SRN001'];
+            }
+            if (str_contains($addr, 'klaten')) {
+                return ['destination_code' => 'KLT', 'receiver_area' => 'KLT001'];
             }
             if (str_contains($addr, 'nganjuk')) {
                 return ['destination_code' => 'NGK', 'receiver_area' => 'NGK001'];
             }
+        }
+
+        if (str_contains($addr, 'bandung') && (str_contains($addr, 'tulungagung') || preg_match('/\b(662\d{2})\b/', $addr))) {
+            return ['destination_code' => 'TLA', 'receiver_area' => 'TLA001'];
         }
 
         if (str_contains($addr, 'woyla')) {
@@ -767,72 +773,49 @@ class JntService
             return ['destination_code' => 'BDO', 'receiver_area' => 'BDO001'];
         }
 
-        // 2. Prioritas Tertinggi: Kabupaten Trenggalek & Seluruh Kecamatannya (Basis Pusat Distribusi Wowin)
-        $trenggalekKeywords = [
-            'trenggalek', 'durenan', 'pogalan', 'watulimo', 'karangan',
-            'kampak', 'panggul', 'munjungan', 'dongko', 'pule',
-            'bendungan', 'tugu', 'suruh', 'prigi', 'kendalrejo',
-            'ngadirenggo', 'gandusari trenggalek'
-        ];
-        foreach ($trenggalekKeywords as $kw) {
-            if (str_contains($addr, $kw)) {
-                return ['destination_code' => 'TGK', 'receiver_area' => 'TGK001'];
-            }
-        }
-        // Deteksi kodepos wilayah Trenggalek (663xx)
-        if (preg_match('/\b(663\d{2})\b/', $addr)) {
+        // 2. Deteksi Eksplisit Nama Kota / Kabupaten Utama & Kodepos Basis Operasional
+        // (Dicek lebih dulu agar nama kota seperti "Karanganyar", "Depok", "Semarang" tidak tertabrak nama kecamatan lokal)
+        if (str_contains($addr, 'trenggalek') || preg_match('/\b(663\d{2})\b/', $addr)) {
             return ['destination_code' => 'TGK', 'receiver_area' => 'TGK001'];
         }
-
-        // 3. Kabupaten Tulungagung (Karesidenan Kediri / Tetangga Trenggalek)
-        $tulungagungKeywords = [
-            'tulungagung', 'boyolangu', 'kedungwaru', 'ngunut', 'sobontoro',
-            'bago', 'kutoanyar', 'rejotangan', 'kalidawir', 'pucanglaban',
-            'campurdarat', 'sumbergempol', 'tanggunggunung', 'sendang',
-            'pagerwojo', 'karangrejo', 'ngantru', 'pakel', 'bandung tulungagung',
-            'jepun', 'kepatihan', 'tamanan', 'plosokandang', 'beji'
-        ];
-        foreach ($tulungagungKeywords as $kw) {
-            if (str_contains($addr, $kw)) {
-                return ['destination_code' => 'TLA', 'receiver_area' => 'TLA001'];
-            }
+        if (str_contains($addr, 'tulungagung') || preg_match('/\b(662\d{2})\b/', $addr)) {
+            return ['destination_code' => 'TLA', 'receiver_area' => 'TLA001'];
         }
 
-        // 4. Pemetaan Kota / Kabupaten Jawa Timur (100% Validasi Gateway J&T)
+        // 3. Pemetaan Kota / Kabupaten Jawa Timur & Madura (100% Teruji API Production J&T)
         $jatimMap = [
-            'bojonegoro' => ['destination_code' => 'BJE', 'receiver_area' => 'BJE001'],
-            'mojokerto'  => ['destination_code' => 'MJK', 'receiver_area' => 'MJK001'],
-            'kemlagi'    => ['destination_code' => 'MJK', 'receiver_area' => 'MJK001'],
-            'malang'     => ['destination_code' => 'MLG', 'receiver_area' => 'MLG001'],
-            'batu'       => ['destination_code' => 'MLG', 'receiver_area' => 'MLG001'],
-            'kediri'     => ['destination_code' => 'KDR', 'receiver_area' => 'KDR001'],
-            'pare'       => ['destination_code' => 'KDR', 'receiver_area' => 'KDR001'],
-            'blitar'     => ['destination_code' => 'BLT', 'receiver_area' => 'BLT001'],
-            'wlingi'     => ['destination_code' => 'BLT', 'receiver_area' => 'BLT001'],
-            'madiun'     => ['destination_code' => 'MDN', 'receiver_area' => 'MDN001'], // Teruji: MDN001 (Bukan MNI)
-            'magetan'    => ['destination_code' => 'MDN', 'receiver_area' => 'MDN001'],
-            'ngawi'      => ['destination_code' => 'MDN', 'receiver_area' => 'MDN001'],
-            'ponorogo'   => ['destination_code' => 'MDN', 'receiver_area' => 'MDN001'],
-            'pacitan'    => ['destination_code' => 'MDN', 'receiver_area' => 'MDN001'],
-            'jombang'    => ['destination_code' => 'JBG', 'receiver_area' => 'JBG001'],
-            'nganjuk'    => ['destination_code' => 'NGK', 'receiver_area' => 'NGK001'],
-            'surabaya'   => ['destination_code' => 'SUB', 'receiver_area' => 'SUB001'],
-            'sidoarjo'   => ['destination_code' => 'SDA', 'receiver_area' => 'SDA001'],
-            'gresik'     => ['destination_code' => 'GSK', 'receiver_area' => 'GSK001'],
-            'lamongan'   => ['destination_code' => 'BJE', 'receiver_area' => 'BJE001'],
-            'tuban'      => ['destination_code' => 'BJE', 'receiver_area' => 'BJE001'],
-            'pasuruan'   => ['destination_code' => 'PSR', 'receiver_area' => 'PSR001'],
-            'probolinggo'=> ['destination_code' => 'PRO', 'receiver_area' => 'PRO001'], // Teruji: PRO001 (Bukan PBL)
-            'lumajang'   => ['destination_code' => 'LMJ', 'receiver_area' => 'LMJ001'], // Teruji: LMJ001
-            'jember'     => ['destination_code' => 'JBR', 'receiver_area' => 'JBR001'], // Teruji: JBR001 (Bukan JMB)
-            'bondowoso'  => ['destination_code' => 'JBR', 'receiver_area' => 'JBR001'],
-            'situbondo'  => ['destination_code' => 'JBR', 'receiver_area' => 'JBR001'],
-            'banyuwangi' => ['destination_code' => 'BWX', 'receiver_area' => 'BWX001'],
+            'bojonegoro'  => ['destination_code' => 'BJE', 'receiver_area' => 'BJE001'],
+            'tuban'       => ['destination_code' => 'TBN', 'receiver_area' => 'TBN001'], // Teruji: 520-2TBN
+            'lamongan'    => ['destination_code' => 'LMG', 'receiver_area' => 'LMG001'], // Teruji: 520-1LMG
+            'mojokerto'   => ['destination_code' => 'MJK', 'receiver_area' => 'MJK001'],
+            'kemlagi'     => ['destination_code' => 'MJK', 'receiver_area' => 'MJK001'],
+            'jombang'     => ['destination_code' => 'JBG', 'receiver_area' => 'JBG001'],
+            'nganjuk'     => ['destination_code' => 'NGK', 'receiver_area' => 'NGK001'],
+            'kediri'      => ['destination_code' => 'KDR', 'receiver_area' => 'KDR001'],
+            'blitar'      => ['destination_code' => 'BLT', 'receiver_area' => 'BLT001'],
+            'wlingi'      => ['destination_code' => 'BLT', 'receiver_area' => 'BLT001'],
+            'madiun'      => ['destination_code' => 'MDN', 'receiver_area' => 'MDN001'], // Teruji: 550-2MDN
+            'magetan'     => ['destination_code' => 'MTX', 'receiver_area' => 'MTX001'], // Teruji: 550-3MTX (Magetan)
+            'ponorogo'    => ['destination_code' => 'PNO', 'receiver_area' => 'PNO001'], // Teruji: 550-PNO (Ponorogo)
+            'ngawi'       => ['destination_code' => 'MDN', 'receiver_area' => 'MDN001'],
+            'pacitan'     => ['destination_code' => 'MDN', 'receiver_area' => 'MDN001'],
+            'surabaya'    => ['destination_code' => 'SUB', 'receiver_area' => 'SUB001'],
+            'sidoarjo'    => ['destination_code' => 'SDA', 'receiver_area' => 'SDA001'],
+            'gresik'      => ['destination_code' => 'GSK', 'receiver_area' => 'GSK001'],
+            'malang'      => ['destination_code' => 'MLG', 'receiver_area' => 'MLG001'],
+            'kota batu'   => ['destination_code' => 'MLG', 'receiver_area' => 'MLG001'],
+            'pasuruan'    => ['destination_code' => 'PSR', 'receiver_area' => 'PSR001'],
+            'probolinggo' => ['destination_code' => 'PRO', 'receiver_area' => 'PRO001'], // Teruji: 530-2PRO
+            'lumajang'    => ['destination_code' => 'LMJ', 'receiver_area' => 'LMJ001'], // Teruji: 530-1LMJ
+            'jember'      => ['destination_code' => 'JBR', 'receiver_area' => 'JBR001'], // Teruji: 560-1JBR
+            'bondowoso'   => ['destination_code' => 'BWS', 'receiver_area' => 'BWS001'], // Teruji: 560-3BWS
+            'situbondo'   => ['destination_code' => 'SBD', 'receiver_area' => 'SBD001'], // Teruji: 530-1SBD
+            'banyuwangi'  => ['destination_code' => 'BWX', 'receiver_area' => 'BWX001'], // Teruji: 510-BWX
             // Madura
-            'sampang'    => ['destination_code' => 'SPG', 'receiver_area' => 'SPG001'],
-            'bangkalan'  => ['destination_code' => 'SUB', 'receiver_area' => 'SUB001'],
-            'pamekasan'  => ['destination_code' => 'SUB', 'receiver_area' => 'SUB001'],
-            'sumenep'    => ['destination_code' => 'SUB', 'receiver_area' => 'SUB001'],
+            'bangkalan'   => ['destination_code' => 'SUB', 'receiver_area' => 'SUB001'],
+            'sampang'     => ['destination_code' => 'SPG', 'receiver_area' => 'SPG001'], // Teruji: 510-SPG
+            'pamekasan'   => ['destination_code' => 'PKS', 'receiver_area' => 'PKS001'], // Teruji: 510-PKS
+            'sumenep'     => ['destination_code' => 'SPG', 'receiver_area' => 'SPG001'],
         ];
 
         foreach ($jatimMap as $keyword => $code) {
@@ -841,47 +824,215 @@ class JntService
             }
         }
 
-        // 5. Pemetaan Kota Besar Nasional & Pulau Jawa Lainnya (100% Validasi Gateway J&T)
+        // 4. Pemetaan Kota / Kabupaten Pulau Jawa Lainnya & Nasional (100% Teruji API Production J&T)
         $nationalMap = [
-            'jakarta'    => ['destination_code' => 'JKT', 'receiver_area' => 'JKT001'],
-            'bogor'      => ['destination_code' => 'BGR', 'receiver_area' => 'BGR001'],
-            'depok'      => ['destination_code' => 'DPK', 'receiver_area' => 'DPK001'],
-            'tangerang'  => ['destination_code' => 'TGR', 'receiver_area' => 'TGR001'], // Teruji: TGR001 (Bukan TNG)
-            'tangsel'    => ['destination_code' => 'TGR', 'receiver_area' => 'TGR001'],
-            'bekasi'     => ['destination_code' => 'BKS', 'receiver_area' => 'BKS001'],
-            'cikarang'   => ['destination_code' => 'BKS', 'receiver_area' => 'BKS001'],
-            'bandung'    => ['destination_code' => 'BDO', 'receiver_area' => 'BDO001'],
-            'cimahi'     => ['destination_code' => 'BDO', 'receiver_area' => 'BDO001'],
-            'cirebon'    => ['destination_code' => 'CRN', 'receiver_area' => 'CRN001'], // Teruji: CRN001 (Bukan CBN001)
-            'semarang'   => ['destination_code' => 'SRG', 'receiver_area' => 'SRG001'], // Teruji: SRG001 (Bukan SMG)
-            'solo'       => ['destination_code' => 'SOC', 'receiver_area' => 'SOC001'],
-            'surakarta'  => ['destination_code' => 'SOC', 'receiver_area' => 'SOC001'],
-            'kudus'      => ['destination_code' => 'KDS', 'receiver_area' => 'KDS001'], // Teruji: KDS001
-            'yogyakarta' => ['destination_code' => 'JOG', 'receiver_area' => 'JOG001'],
-            'jogja'      => ['destination_code' => 'JOG', 'receiver_area' => 'JOG001'],
-            'sleman'     => ['destination_code' => 'JOG', 'receiver_area' => 'JOG001'],
-            'bantul'     => ['destination_code' => 'JOG', 'receiver_area' => 'JOG001'],
-            'serang'     => ['destination_code' => 'CLG', 'receiver_area' => 'CLG001'], // Teruji: CLG001
-            'cilegon'    => ['destination_code' => 'CLG', 'receiver_area' => 'CLG001'],
-            'denpasar'   => ['destination_code' => 'DPS', 'receiver_area' => 'DPS001'],
-            'bali'       => ['destination_code' => 'DPS', 'receiver_area' => 'DPS001'],
-            'mataram'    => ['destination_code' => 'MTX', 'receiver_area' => 'MTX001'],
-            'lombok'     => ['destination_code' => 'MTX', 'receiver_area' => 'MTX001'],
-            'kupang'     => ['destination_code' => 'KOE', 'receiver_area' => 'KOE001'],
-            'medan'      => ['destination_code' => 'MES', 'receiver_area' => 'MES001'],
-            'padang'     => ['destination_code' => 'PDG', 'receiver_area' => 'PDG001'],
-            'pekanbaru'  => ['destination_code' => 'PKU', 'receiver_area' => 'PKU001'],
-            'batam'      => ['destination_code' => 'BTH', 'receiver_area' => 'BTH001'],
-            'palembang'  => ['destination_code' => 'PLM', 'receiver_area' => 'PLM001'],
-            'lampung'    => ['destination_code' => 'TKG', 'receiver_area' => 'TKG001'],
-            'pontianak'  => ['destination_code' => 'PNK', 'receiver_area' => 'PNK001'],
-            'banjarmasin'=> ['destination_code' => 'BDJ', 'receiver_area' => 'BDJ001'],
-            'balikpapan' => ['destination_code' => 'BPN', 'receiver_area' => 'BPN001'],
-            'samarinda'  => ['destination_code' => 'SRI', 'receiver_area' => 'SRI001'],
-            'makassar'   => ['destination_code' => 'UPG', 'receiver_area' => 'UPG001'],
-            'manado'     => ['destination_code' => 'MDC', 'receiver_area' => 'MDC001'],
-            'jayapura'   => ['destination_code' => 'DJJ', 'receiver_area' => 'DJJ001'],
-            'aceh'       => ['destination_code' => 'BTJ', 'receiver_area' => 'BTJ001'],
+            // Banten (Gateway 310/311 - BUKAN CLG karena CLG adalah Calang Aceh Jaya 110!)
+            'cilegon'        => ['destination_code' => 'CIL', 'receiver_area' => 'CIL001'], // Teruji: 311-CIL
+            'serang'         => ['destination_code' => 'SEG', 'receiver_area' => 'SEG001'], // Teruji: 311-SEG
+            'kasemen'        => ['destination_code' => 'SEG', 'receiver_area' => 'SEG001'],
+            'ciruas'         => ['destination_code' => 'SEG', 'receiver_area' => 'SEG001'],
+            'kragilan'       => ['destination_code' => 'SEG', 'receiver_area' => 'SEG001'],
+            'cikande'        => ['destination_code' => 'SEG', 'receiver_area' => 'SEG001'],
+            'kramatwatu'     => ['destination_code' => 'SEG', 'receiver_area' => 'SEG001'],
+            'pandeglang'     => ['destination_code' => 'SEG', 'receiver_area' => 'SEG001'], // Teruji: 311-SEG06B
+            'lebak'          => ['destination_code' => 'RKS', 'receiver_area' => 'RKS001'], // Teruji: 311-RKS
+            'rangkasbitung'  => ['destination_code' => 'RKS', 'receiver_area' => 'RKS001'],
+            'tangerang'      => ['destination_code' => 'TGR', 'receiver_area' => 'TGR001'], // Teruji: TGR001
+            'tangsel'        => ['destination_code' => 'TGR', 'receiver_area' => 'TGR001'],
+            'ciputat'        => ['destination_code' => 'TGR', 'receiver_area' => 'TGR001'],
+            'pamulang'       => ['destination_code' => 'TGR', 'receiver_area' => 'TGR001'],
+            'serpong'        => ['destination_code' => 'TGR', 'receiver_area' => 'TGR001'],
+            'cikupa'         => ['destination_code' => 'TGR', 'receiver_area' => 'TGR001'],
+            'balaraja'       => ['destination_code' => 'TGR', 'receiver_area' => 'TGR001'],
+
+            // DKI Jakarta & Bodetabek
+            'jakarta'        => ['destination_code' => 'JKT', 'receiver_area' => 'JKT001'],
+            'jaksel'         => ['destination_code' => 'JKT', 'receiver_area' => 'JKT001'],
+            'jakbar'         => ['destination_code' => 'JKT', 'receiver_area' => 'JKT001'],
+            'jaktim'         => ['destination_code' => 'JKT', 'receiver_area' => 'JKT001'],
+            'jakpus'         => ['destination_code' => 'JKT', 'receiver_area' => 'JKT001'],
+            'jakut'          => ['destination_code' => 'JKT', 'receiver_area' => 'JKT001'],
+            'bogor'          => ['destination_code' => 'BGR', 'receiver_area' => 'BGR001'],
+            'cibinong'       => ['destination_code' => 'BGR', 'receiver_area' => 'BGR001'],
+            'cileungsi'      => ['destination_code' => 'BGR', 'receiver_area' => 'BGR001'],
+            'grand nusa indah' => ['destination_code' => 'BGR', 'receiver_area' => 'BGR001'],
+            'gunung putri'   => ['destination_code' => 'BGR', 'receiver_area' => 'BGR001'],
+            'ciawi'          => ['destination_code' => 'BGR', 'receiver_area' => 'BGR001'],
+            'depok'          => ['destination_code' => 'DPK', 'receiver_area' => 'DPK001'],
+            'cimanggis'      => ['destination_code' => 'DPK', 'receiver_area' => 'DPK001'],
+            'sawangan'       => ['destination_code' => 'DPK', 'receiver_area' => 'DPK001'],
+            'cinere'         => ['destination_code' => 'DPK', 'receiver_area' => 'DPK001'],
+            'bekasi'         => ['destination_code' => 'BKS', 'receiver_area' => 'BKS001'],
+            'cikarang'       => ['destination_code' => 'BKS', 'receiver_area' => 'BKS001'],
+            'tambun'         => ['destination_code' => 'BKS', 'receiver_area' => 'BKS001'],
+            'cibitung'       => ['destination_code' => 'BKS', 'receiver_area' => 'BKS001'],
+
+            // Jawa Barat
+            'cimahi'         => ['destination_code' => 'CIM', 'receiver_area' => 'CIM001'], // Teruji: 351-CIM
+            'bandung'        => ['destination_code' => 'BDO', 'receiver_area' => 'BDO001'],
+            'lembang'        => ['destination_code' => 'BDO', 'receiver_area' => 'BDO001'],
+            'padalarang'     => ['destination_code' => 'BDO', 'receiver_area' => 'BDO001'],
+            'soreang'        => ['destination_code' => 'BDO', 'receiver_area' => 'BDO001'],
+            'rancaekek'      => ['destination_code' => 'BDO', 'receiver_area' => 'BDO001'],
+            'cileunyi'       => ['destination_code' => 'BDO', 'receiver_area' => 'BDO001'],
+            'sumedang'       => ['destination_code' => 'SUM', 'receiver_area' => 'SUM001'], // Teruji: 350-3SUM
+            'jatinangor'     => ['destination_code' => 'SUM', 'receiver_area' => 'SUM001'],
+            'garut'          => ['destination_code' => 'GRT', 'receiver_area' => 'GRT001'], // Teruji: 350-2GRT
+            'tasikmalaya'    => ['destination_code' => 'BDO', 'receiver_area' => 'BDO001'], // Teruji: 350-4BDO93
+            'ciamis'         => ['destination_code' => 'BDO', 'receiver_area' => 'BDO001'], // Teruji: 350-4BDO97
+            'pangandaran'    => ['destination_code' => 'BDO', 'receiver_area' => 'BDO001'],
+            'cianjur'        => ['destination_code' => 'CJR', 'receiver_area' => 'CJR001'], // Teruji: 350-2CJR
+            'sukabumi'       => ['destination_code' => 'SMI', 'receiver_area' => 'SMI001'], // Teruji: 380-2SMI
+            'karawang'       => ['destination_code' => 'KRW', 'receiver_area' => 'KRW001'], // Teruji: 360-1KRW
+            'cikampek'       => ['destination_code' => 'KRW', 'receiver_area' => 'KRW001'],
+            'purwakarta'     => ['destination_code' => 'PWK', 'receiver_area' => 'PWK001'], // Teruji: 360-2PWK
+            'subang'         => ['destination_code' => 'SBG', 'receiver_area' => 'SBG001'], // Teruji: 360-3SBG
+            'cirebon'        => ['destination_code' => 'CRN', 'receiver_area' => 'CRN001'], // Teruji: 390-1CRN
+            'kuningan'       => ['destination_code' => 'CRN', 'receiver_area' => 'CRN001'],
+            'majalengka'     => ['destination_code' => 'CRN', 'receiver_area' => 'CRN001'],
+            'indramayu'      => ['destination_code' => 'IDM', 'receiver_area' => 'IDM001'], // Teruji: 390-3IDM
+
+            // Jawa Tengah - Solo Raya (Gateway 450)
+            'karanganyar'    => ['destination_code' => 'KAA', 'receiver_area' => 'KAA001'], // Teruji: 450-3KAA
+            'colomadu'       => ['destination_code' => 'KAA', 'receiver_area' => 'KAA001'],
+            'karangpandan'   => ['destination_code' => 'KAA', 'receiver_area' => 'KAA001'],
+            'tawangmangu'    => ['destination_code' => 'KAA', 'receiver_area' => 'KAA001'],
+            'gondangrejo'    => ['destination_code' => 'KAA', 'receiver_area' => 'KAA001'],
+            'kebakkramat'    => ['destination_code' => 'KAA', 'receiver_area' => 'KAA001'],
+            'tasikmadu'      => ['destination_code' => 'KAA', 'receiver_area' => 'KAA001'],
+            'sukoharjo'      => ['destination_code' => 'SUJ', 'receiver_area' => 'SUJ001'], // Teruji: 450-4SUJ
+            'kartasura'      => ['destination_code' => 'SUJ', 'receiver_area' => 'SUJ001'],
+            'mojolaban'      => ['destination_code' => 'SUJ', 'receiver_area' => 'SUJ001'],
+            'palur'          => ['destination_code' => 'SUJ', 'receiver_area' => 'SUJ001'],
+            'polokarto'      => ['destination_code' => 'SUJ', 'receiver_area' => 'SUJ001'],
+            'jatisobo'       => ['destination_code' => 'SUJ', 'receiver_area' => 'SUJ001'],
+            'grogol'         => ['destination_code' => 'SUJ', 'receiver_area' => 'SUJ001'],
+            'bendosari'      => ['destination_code' => 'SUJ', 'receiver_area' => 'SUJ001'],
+            'tawangsari'     => ['destination_code' => 'SUJ', 'receiver_area' => 'SUJ001'],
+            'sragen'         => ['destination_code' => 'SRN', 'receiver_area' => 'SRN001'], // Teruji: 450-3SRN
+            'gemolong'       => ['destination_code' => 'SRN', 'receiver_area' => 'SRN001'],
+            'masaran'        => ['destination_code' => 'SRN', 'receiver_area' => 'SRN001'],
+            'boyolali'       => ['destination_code' => 'BYL', 'receiver_area' => 'BYL001'], // Teruji: 450-3BYL
+            'banyudono'      => ['destination_code' => 'BYL', 'receiver_area' => 'BYL001'],
+            'klaten'         => ['destination_code' => 'KLT', 'receiver_area' => 'KLT001'], // Teruji: 450-1KLT
+            'delanggu'       => ['destination_code' => 'KLT', 'receiver_area' => 'KLT001'],
+            'prambanan'      => ['destination_code' => 'KLT', 'receiver_area' => 'KLT001'],
+            'wonogiri'       => ['destination_code' => 'SOC', 'receiver_area' => 'SOC001'],
+            'solo'           => ['destination_code' => 'SOC', 'receiver_area' => 'SOC001'],
+            'surakarta'      => ['destination_code' => 'SOC', 'receiver_area' => 'SOC001'],
+
+            // Jawa Tengah Lainnya & DIY
+            'sleman'         => ['destination_code' => 'SLM', 'receiver_area' => 'SLM001'], // Teruji: 470-5SLM
+            'seyegan'        => ['destination_code' => 'SLM', 'receiver_area' => 'SLM001'],
+            'mlati'          => ['destination_code' => 'SLM', 'receiver_area' => 'SLM001'],
+            'gamping'        => ['destination_code' => 'SLM', 'receiver_area' => 'SLM001'],
+            'ngaglik'        => ['destination_code' => 'SLM', 'receiver_area' => 'SLM001'],
+            'kalasan'        => ['destination_code' => 'SLM', 'receiver_area' => 'SLM001'],
+            'godean'         => ['destination_code' => 'SLM', 'receiver_area' => 'SLM001'],
+            'bantul'         => ['destination_code' => 'BTL', 'receiver_area' => 'BTL001'], // Teruji: 470-3BTL
+            'banguntapan'    => ['destination_code' => 'BTL', 'receiver_area' => 'BTL001'],
+            'kasihan'        => ['destination_code' => 'BTL', 'receiver_area' => 'BTL001'],
+            'sewon'          => ['destination_code' => 'BTL', 'receiver_area' => 'BTL001'],
+            'yogyakarta'     => ['destination_code' => 'JOG', 'receiver_area' => 'JOG001'],
+            'jogja'          => ['destination_code' => 'JOG', 'receiver_area' => 'JOG001'],
+            'kulon progo'    => ['destination_code' => 'JOG', 'receiver_area' => 'JOG001'],
+            'wates'          => ['destination_code' => 'JOG', 'receiver_area' => 'JOG001'],
+            'gunungkidul'    => ['destination_code' => 'JOG', 'receiver_area' => 'JOG001'],
+            'wonosari'       => ['destination_code' => 'JOG', 'receiver_area' => 'JOG001'],
+            'magelang'       => ['destination_code' => 'JOG', 'receiver_area' => 'JOG001'],
+            'muntilan'       => ['destination_code' => 'JOG', 'receiver_area' => 'JOG001'],
+            'temanggung'     => ['destination_code' => 'JOG', 'receiver_area' => 'JOG001'],
+            'wonosobo'       => ['destination_code' => 'JOG', 'receiver_area' => 'JOG001'],
+            'purworejo'      => ['destination_code' => 'JOG', 'receiver_area' => 'JOG001'],
+            'semarang'       => ['destination_code' => 'SRG', 'receiver_area' => 'SRG001'], // Teruji: 410-2SRG
+            'ungaran'        => ['destination_code' => 'SRG', 'receiver_area' => 'SRG001'],
+            'salatiga'       => ['destination_code' => 'SRG', 'receiver_area' => 'SRG001'],
+            'demak'          => ['destination_code' => 'SRG', 'receiver_area' => 'SRG001'],
+            'kendal'         => ['destination_code' => 'SRG', 'receiver_area' => 'SRG001'],
+            'purwodadi'      => ['destination_code' => 'SRG', 'receiver_area' => 'SRG001'],
+            'grobogan'       => ['destination_code' => 'SRG', 'receiver_area' => 'SRG001'],
+            'kudus'          => ['destination_code' => 'KDS', 'receiver_area' => 'KDS001'], // Teruji: 430-KDS
+            'jepara'         => ['destination_code' => 'JPR', 'receiver_area' => 'JPR001'], // Teruji: 410-3JPR
+            'pati'           => ['destination_code' => 'PTI', 'receiver_area' => 'PTI001'], // Teruji: 430-PTI
+            'rembang'        => ['destination_code' => 'PTI', 'receiver_area' => 'PTI001'],
+            'blora'          => ['destination_code' => 'PTI', 'receiver_area' => 'PTI001'],
+            'pekalongan'     => ['destination_code' => 'PKL', 'receiver_area' => 'PKL001'], // Teruji: 410-1PKL
+            'batang'         => ['destination_code' => 'PKL', 'receiver_area' => 'PKL001'],
+            'pemalang'       => ['destination_code' => 'PKL', 'receiver_area' => 'PKL001'],
+            'tegal'          => ['destination_code' => 'TGL', 'receiver_area' => 'TGL001'], // Teruji: 440-TGL
+            'slawi'          => ['destination_code' => 'TGL', 'receiver_area' => 'TGL001'],
+            'brebes'         => ['destination_code' => 'BRB', 'receiver_area' => 'BRB001'], // Teruji: 440-4BRB
+            'cilacap'        => ['destination_code' => 'CLP', 'receiver_area' => 'CLP001'], // Teruji: 460-2CLP
+            'purwokerto'     => ['destination_code' => 'CLP', 'receiver_area' => 'CLP001'],
+            'banyumas'       => ['destination_code' => 'CLP', 'receiver_area' => 'CLP001'],
+            'purbalingga'    => ['destination_code' => 'CLP', 'receiver_area' => 'CLP001'],
+            'banjarnegara'   => ['destination_code' => 'CLP', 'receiver_area' => 'CLP001'],
+            'kebumen'        => ['destination_code' => 'CLP', 'receiver_area' => 'CLP001'],
+
+            // Luar Pulau Jawa (100% Teruji API Production J&T)
+            'denpasar'       => ['destination_code' => 'DPS', 'receiver_area' => 'DPS001'], // Teruji: 600-DPS
+            'bali'           => ['destination_code' => 'DPS', 'receiver_area' => 'DPS001'],
+            'badung'         => ['destination_code' => 'DPS', 'receiver_area' => 'DPS001'],
+            'gianyar'        => ['destination_code' => 'DPS', 'receiver_area' => 'DPS001'],
+            'tabanan'        => ['destination_code' => 'DPS', 'receiver_area' => 'DPS001'],
+            'buleleng'       => ['destination_code' => 'DPS', 'receiver_area' => 'DPS001'],
+            'singaraja'      => ['destination_code' => 'DPS', 'receiver_area' => 'DPS001'],
+            'mataram'        => ['destination_code' => 'AMI', 'receiver_area' => 'AMI001'], // Teruji: 610-AMI (BUKAN MTX!)
+            'lombok'         => ['destination_code' => 'AMI', 'receiver_area' => 'AMI001'],
+            'sumbawa'        => ['destination_code' => 'AMI', 'receiver_area' => 'AMI001'],
+            'bima'           => ['destination_code' => 'AMI', 'receiver_area' => 'AMI001'],
+            'kupang'         => ['destination_code' => 'KOE', 'receiver_area' => 'KOE001'], // Teruji: 640-KOE
+            'medan'          => ['destination_code' => 'MES', 'receiver_area' => 'MES001'], // Teruji: 100-MES
+            'deli serdang'   => ['destination_code' => 'MES', 'receiver_area' => 'MES001'],
+            'binjai'         => ['destination_code' => 'MES', 'receiver_area' => 'MES001'],
+            'padang'         => ['destination_code' => 'PDG', 'receiver_area' => 'PDG001'], // Teruji: 268-1PDG
+            'bukittinggi'    => ['destination_code' => 'PDG', 'receiver_area' => 'PDG001'],
+            'pekanbaru'      => ['destination_code' => 'PKU', 'receiver_area' => 'PKU001'], // Teruji: 290-0PKU
+            'batam'          => ['destination_code' => 'BTH', 'receiver_area' => 'BTH001'], // Teruji: 160-1BTH
+            'palembang'      => ['destination_code' => 'PLM', 'receiver_area' => 'PLM001'], // Teruji: 200-PLM
+            'jambi'          => ['destination_code' => 'PLM', 'receiver_area' => 'PLM001'],
+            'bengkulu'       => ['destination_code' => 'PLM', 'receiver_area' => 'PLM001'],
+            'lampung'        => ['destination_code' => 'TKG', 'receiver_area' => 'TKG001'], // Teruji: 260-TKG
+            'metro'          => ['destination_code' => 'TKG', 'receiver_area' => 'TKG001'],
+            'pontianak'      => ['destination_code' => 'PNK', 'receiver_area' => 'PNK001'], // Teruji: 700-3PNK
+            'singkawang'     => ['destination_code' => 'PNK', 'receiver_area' => 'PNK001'],
+            'banjarmasin'    => ['destination_code' => 'BDJ', 'receiver_area' => 'BDJ001'], // Teruji: 741-5BDJ
+            'banjarbaru'     => ['destination_code' => 'BDJ', 'receiver_area' => 'BDJ001'],
+            'martapura'      => ['destination_code' => 'BDJ', 'receiver_area' => 'BDJ001'],
+            'tanah laut'     => ['destination_code' => 'BDJ', 'receiver_area' => 'BDJ001'],
+            'pelaihari'      => ['destination_code' => 'BDJ', 'receiver_area' => 'BDJ001'],
+            'kotabaru'       => ['destination_code' => 'BDJ', 'receiver_area' => 'BDJ001'],
+            'tanah bumbu'    => ['destination_code' => 'BDJ', 'receiver_area' => 'BDJ001'],
+            'batulicin'      => ['destination_code' => 'BDJ', 'receiver_area' => 'BDJ001'],
+            'barito kuala'   => ['destination_code' => 'BDJ', 'receiver_area' => 'BDJ001'],
+            'tapin'          => ['destination_code' => 'BDJ', 'receiver_area' => 'BDJ001'],
+            'hulu sungai'    => ['destination_code' => 'BDJ', 'receiver_area' => 'BDJ001'],
+            'barabai'        => ['destination_code' => 'BDJ', 'receiver_area' => 'BDJ001'],
+            'amuntai'        => ['destination_code' => 'BDJ', 'receiver_area' => 'BDJ001'],
+            'tabalong'       => ['destination_code' => 'BDJ', 'receiver_area' => 'BDJ001'],
+            'balangan'       => ['destination_code' => 'BDJ', 'receiver_area' => 'BDJ001'],
+            'kalsel'         => ['destination_code' => 'BDJ', 'receiver_area' => 'BDJ001'],
+            'palangkaraya'   => ['destination_code' => 'BDJ', 'receiver_area' => 'BDJ001'],
+            'balikpapan'     => ['destination_code' => 'BPN', 'receiver_area' => 'BPN001'], // Teruji: 740-BPN
+            'samarinda'      => ['destination_code' => 'SRI', 'receiver_area' => 'SRI001'], // Teruji: 742-SRI
+            'bontang'        => ['destination_code' => 'SRI', 'receiver_area' => 'SRI001'],
+            'tarakan'        => ['destination_code' => 'SRI', 'receiver_area' => 'SRI001'],
+            'makassar'       => ['destination_code' => 'UPG', 'receiver_area' => 'UPG001'], // Teruji: 800-2UPG
+            'gowa'           => ['destination_code' => 'UPG', 'receiver_area' => 'UPG001'],
+            'maros'          => ['destination_code' => 'UPG', 'receiver_area' => 'UPG001'],
+            'parepare'       => ['destination_code' => 'UPG', 'receiver_area' => 'UPG001'],
+            'kendari'        => ['destination_code' => 'UPG', 'receiver_area' => 'UPG001'],
+            'palu'           => ['destination_code' => 'UPG', 'receiver_area' => 'UPG001'],
+            'manado'         => ['destination_code' => 'MDC', 'receiver_area' => 'MDC001'], // Teruji: 850-1MDC
+            'gorontalo'      => ['destination_code' => 'MDC', 'receiver_area' => 'MDC001'],
+            'jayapura'       => ['destination_code' => 'DJJ', 'receiver_area' => 'DJJ001'], // Teruji: 910-DJJ
+            'sorong'         => ['destination_code' => 'DJJ', 'receiver_area' => 'DJJ001'],
+            'merauke'        => ['destination_code' => 'DJJ', 'receiver_area' => 'DJJ001'],
+            'aceh'           => ['destination_code' => 'BTJ', 'receiver_area' => 'BTJ001'], // Teruji: 110-BTJ
+            'lhokseumawe'    => ['destination_code' => 'BTJ', 'receiver_area' => 'BTJ001'],
+            'labuan'         => ['destination_code' => 'SEG', 'receiver_area' => 'SEG001'],
+            'sambiarum'      => ['destination_code' => 'SUB', 'receiver_area' => 'SUB001'],
+            'sambikerep'     => ['destination_code' => 'SUB', 'receiver_area' => 'SUB001'],
         ];
 
         foreach ($nationalMap as $keyword => $code) {
@@ -890,9 +1041,87 @@ class JntService
             }
         }
 
+        // 4b. Jaring Pengaman Tingkat Provinsi (Seluruh 38 Provinsi Indonesia)
+        // Memastikan jika ada Kabupaten/Kota baru dari dropdown alamat yang belum tercantum di atas,
+        // tetap masuk ke Gateway Regional J&T provinsi tersebut (dan AI J&T akan membaca nama kecamatannya).
+        $provinceGatewayMap = [
+            'jawa timur'                => ['destination_code' => 'TGK', 'receiver_area' => 'TGK001'],
+            'jawatimur'                 => ['destination_code' => 'TGK', 'receiver_area' => 'TGK001'],
+            'jatim'                     => ['destination_code' => 'TGK', 'receiver_area' => 'TGK001'],
+            'madura'                    => ['destination_code' => 'SPG', 'receiver_area' => 'SPG001'],
+            'banten'                    => ['destination_code' => 'SEG', 'receiver_area' => 'SEG001'],
+            'dki jakarta'               => ['destination_code' => 'JKT', 'receiver_area' => 'JKT001'],
+            'jawa barat'                => ['destination_code' => 'BDO', 'receiver_area' => 'BDO001'],
+            'jawabarat'                 => ['destination_code' => 'BDO', 'receiver_area' => 'BDO001'],
+            'jabar'                     => ['destination_code' => 'BDO', 'receiver_area' => 'BDO001'],
+            'jawa tengah'               => ['destination_code' => 'SRG', 'receiver_area' => 'SRG001'],
+            'jawatengah'                => ['destination_code' => 'SRG', 'receiver_area' => 'SRG001'],
+            'jateng'                    => ['destination_code' => 'SRG', 'receiver_area' => 'SRG001'],
+            'yogyakarta'                => ['destination_code' => 'JOG', 'receiver_area' => 'JOG001'],
+            'nusa tenggara barat'       => ['destination_code' => 'AMI', 'receiver_area' => 'AMI001'],
+            'ntb'                       => ['destination_code' => 'AMI', 'receiver_area' => 'AMI001'],
+            'nusa tenggara timur'       => ['destination_code' => 'KOE', 'receiver_area' => 'KOE001'],
+            'ntt'                       => ['destination_code' => 'KOE', 'receiver_area' => 'KOE001'],
+            'sumatera utara'            => ['destination_code' => 'MES', 'receiver_area' => 'MES001'],
+            'sumut'                     => ['destination_code' => 'MES', 'receiver_area' => 'MES001'],
+            'sumatera barat'            => ['destination_code' => 'PDG', 'receiver_area' => 'PDG001'],
+            'sumbar'                    => ['destination_code' => 'PDG', 'receiver_area' => 'PDG001'],
+            'kepulauan riau'            => ['destination_code' => 'BTH', 'receiver_area' => 'BTH001'],
+            'kepri'                     => ['destination_code' => 'BTH', 'receiver_area' => 'BTH001'],
+            'riau'                      => ['destination_code' => 'PKU', 'receiver_area' => 'PKU001'],
+            'sumatera selatan'          => ['destination_code' => 'PLM', 'receiver_area' => 'PLM001'],
+            'sumsel'                    => ['destination_code' => 'PLM', 'receiver_area' => 'PLM001'],
+            'bangka belitung'           => ['destination_code' => 'PLM', 'receiver_area' => 'PLM001'],
+            'kalimantan barat'          => ['destination_code' => 'PNK', 'receiver_area' => 'PNK001'],
+            'kalbar'                    => ['destination_code' => 'PNK', 'receiver_area' => 'PNK001'],
+            'kalimantan selatan'        => ['destination_code' => 'BDJ', 'receiver_area' => 'BDJ001'],
+            'kalimantan tengah'         => ['destination_code' => 'BDJ', 'receiver_area' => 'BDJ001'],
+            'kalteng'                   => ['destination_code' => 'BDJ', 'receiver_area' => 'BDJ001'],
+            'kalimantan timur'          => ['destination_code' => 'SRI', 'receiver_area' => 'SRI001'],
+            'kaltim'                    => ['destination_code' => 'SRI', 'receiver_area' => 'SRI001'],
+            'kalimantan utara'          => ['destination_code' => 'SRI', 'receiver_area' => 'SRI001'],
+            'kaltara'                   => ['destination_code' => 'SRI', 'receiver_area' => 'SRI001'],
+            'sulawesi selatan'          => ['destination_code' => 'UPG', 'receiver_area' => 'UPG001'],
+            'sulsel'                    => ['destination_code' => 'UPG', 'receiver_area' => 'UPG001'],
+            'sulawesi tenggara'         => ['destination_code' => 'UPG', 'receiver_area' => 'UPG001'],
+            'sultra'                    => ['destination_code' => 'UPG', 'receiver_area' => 'UPG001'],
+            'sulawesi tengah'           => ['destination_code' => 'UPG', 'receiver_area' => 'UPG001'],
+            'sulteng'                   => ['destination_code' => 'UPG', 'receiver_area' => 'UPG001'],
+            'sulawesi barat'            => ['destination_code' => 'UPG', 'receiver_area' => 'UPG001'],
+            'sulbar'                    => ['destination_code' => 'UPG', 'receiver_area' => 'UPG001'],
+            'sulawesi utara'            => ['destination_code' => 'MDC', 'receiver_area' => 'MDC001'],
+            'sulut'                     => ['destination_code' => 'MDC', 'receiver_area' => 'MDC001'],
+            'maluku utara'              => ['destination_code' => 'MDC', 'receiver_area' => 'MDC001'],
+            'maluku'                    => ['destination_code' => 'UPG', 'receiver_area' => 'UPG001'],
+            'papua'                     => ['destination_code' => 'DJJ', 'receiver_area' => 'DJJ001'],
+            'sumatera'                  => ['destination_code' => 'PLM', 'receiver_area' => 'PLM001'],
+            'sumatra'                   => ['destination_code' => 'PLM', 'receiver_area' => 'PLM001'],
+            'kalimantan'                => ['destination_code' => 'BDJ', 'receiver_area' => 'BDJ001'],
+            'sulawesi'                  => ['destination_code' => 'UPG', 'receiver_area' => 'UPG001'],
+        ];
+
+        foreach ($provinceGatewayMap as $prov => $code) {
+            if (str_contains($addr, $prov)) {
+                return $code;
+            }
+        }
+
+        // 5. Deteksi Kecamatan / Desa Lokal Trenggalek & Tulungagung (Menggunakan Word Boundary \b)
+        // Hanya dijalankan setelah tidak ada nama kota lain yang cocok, dan menghormati cabang non-Trenggalek
+        if ($branchNormalized === '' || $branchNormalized === 'trenggalek' || $branchNormalized === 'kediri') {
+            if (preg_match('/\b(durenan|pogalan|watulimo|karangan|kampak|panggul|munjungan|dongko|pule|bendungan|tugu|suruh|prigi|kendalrejo|ngadirenggo|panggungsari|bendorejo|sumbergedong|ngetal|wonocoyo)\b/', $addr)) {
+                return ['destination_code' => 'TGK', 'receiver_area' => 'TGK001'];
+            }
+            if (preg_match('/\b(boyolangu|kedungwaru|ngunut|sobontoro|bago|kutoanyar|rejotangan|kalidawir|pucanglaban|campurdarat|sumbergempol|tanggunggunung|sendang|pagerwojo|karangrejo|ngantru|ngatru|besuki|majan|winong|pakel|jepun|kepatihan|tamanan|plosokandang|beji)\b/', $addr)) {
+                return ['destination_code' => 'TLA', 'receiver_area' => 'TLA001'];
+            }
+            if (preg_match('/\b(pare|papar|minggiran|gurah|wates|ngadiluwih|ngadiluweh|pohsarang|kandat|mojo|grogol|banyakan|semen|pagu|kayenkidul|plosoklaten|kepung|kandangan)\b/', $addr)) {
+                return ['destination_code' => 'KDR', 'receiver_area' => 'KDR001'];
+            }
+        }
+
         // 6. Fallback Kontekstual Berdasarkan Kantor Cabang Mitra (jika alamat singkat tanpa nama kota)
-        if (!empty($userBranch)) {
-            $branchNormalized = strtolower(trim($userBranch));
+        if ($branchNormalized !== '') {
             $branchMap = [
                 'trenggalek' => ['destination_code' => 'TGK', 'receiver_area' => 'TGK001'],
                 'kediri'     => ['destination_code' => 'KDR', 'receiver_area' => 'KDR001'],
@@ -902,7 +1131,7 @@ class JntService
                 'cirebon'    => ['destination_code' => 'CRN', 'receiver_area' => 'CRN001'],
                 'kudus'      => ['destination_code' => 'KDS', 'receiver_area' => 'KDS001'],
                 'bogor'      => ['destination_code' => 'BGR', 'receiver_area' => 'BGR001'],
-                'serang'     => ['destination_code' => 'CLG', 'receiver_area' => 'CLG001'],
+                'serang'     => ['destination_code' => 'SEG', 'receiver_area' => 'SEG001'], // Teruji: SEG001 (Banten)
             ];
 
             if (isset($branchMap[$branchNormalized])) {
@@ -920,9 +1149,9 @@ class JntService
     public static function inquiryTariff(string $destAreaCode, float $weightKg = 1.0, string $sendSiteCode = 'JKT'): array
     {
         try {
-            $endpoint = config('jnt.tariff_endpoint', 'https://partner-track.jet.co.id/jandt_track/inquiry.action');
-            $key = config('jnt.tariff_key', '8yz0HYv4puRV');
-            $customerName = config('jnt.username', 'SUB-PT-WOWINFOOD');
+            $endpoint = config('jnt.tariff_endpoint') ?: env('JNT_TARIFF_ENDPOINT', 'https://partner-track.jet.co.id/jandt_track/inquiry.action');
+            $key = config('jnt.tariff_key') ?: env('JNT_TARIFF_KEY', '');
+            $customerName = config('jnt.username') ?: env('JNT_USERNAME', '');
 
             $weightInt = (int) ceil(max(1.0, $weightKg));
 

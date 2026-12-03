@@ -104,8 +104,17 @@
             <!-- Search Box -->
             <div class="relative">
                 <form action="{{ route('superadmin.orders.index') }}" method="GET">
-                    <input type="text" name="search" placeholder="Cari order..." 
-                        class="pl-10 pr-4 py-2 border border-gray-300 rounded-lg focus:ring-purple-700 focus:border-purple-700 w-64">
+                    @if(request()->has('per_page'))
+                        <input type="hidden" name="per_page" value="{{ request('per_page') }}">
+                    @endif
+                    @if(request()->has('status'))
+                        <input type="hidden" name="status" value="{{ request('status') }}">
+                    @endif
+                    @if(request()->has('payment_status'))
+                        <input type="hidden" name="payment_status" value="{{ request('payment_status') }}">
+                    @endif
+                    <input type="text" name="search" value="{{ request('search') }}" placeholder="Cari order..." 
+                        class="pl-10 pr-4 py-2 border border-gray-300 rounded-lg focus:ring-purple-700 focus:border-purple-700 w-64 text-sm">
                     <button type="submit" class="absolute left-3 top-2.5 text-gray-400">
                         <i class="fas fa-search"></i>
                     </button>
@@ -115,11 +124,11 @@
 
         <!-- Quick Status Tabs -->
         <div class="flex flex-wrap items-center gap-2 mb-4 pb-3 border-b border-gray-100">
-            <a href="{{ route('superadmin.orders.index') }}" 
+            <a href="{{ route('superadmin.orders.index', request()->has('per_page') ? ['per_page' => request('per_page')] : []) }}" 
                class="px-3.5 py-1.5 rounded-lg text-xs font-semibold transition {{ !request('payment_status') && !request('status') ? 'bg-purple-700 text-white shadow-sm' : 'bg-gray-100 text-gray-700 hover:bg-gray-200' }}">
                 Semua Pesanan
             </a>
-            <a href="{{ route('superadmin.orders.index', ['payment_status' => 'waiting_confirmation']) }}" 
+            <a href="{{ route('superadmin.orders.index', array_merge(['payment_status' => 'waiting_confirmation'], request()->has('per_page') ? ['per_page' => request('per_page')] : [])) }}" 
                class="px-3.5 py-1.5 rounded-lg text-xs font-bold transition flex items-center gap-1.5 {{ request('payment_status') === 'waiting_confirmation' ? 'bg-amber-500 text-white shadow-sm ring-2 ring-amber-300' : 'bg-amber-50 text-amber-800 border border-amber-200 hover:bg-amber-100' }}">
                 <i class="fas fa-clock"></i>
                 <span>Menunggu Konfirmasi Bayar</span>
@@ -129,11 +138,11 @@
                     </span>
                 @endif
             </a>
-            <a href="{{ route('superadmin.orders.index', ['payment_status' => 'paid']) }}" 
+            <a href="{{ route('superadmin.orders.index', array_merge(['payment_status' => 'paid'], request()->has('per_page') ? ['per_page' => request('per_page')] : [])) }}" 
                class="px-3.5 py-1.5 rounded-lg text-xs font-semibold transition {{ request('payment_status') === 'paid' ? 'bg-green-700 text-white shadow-sm' : 'bg-gray-100 text-gray-700 hover:bg-gray-200' }}">
                 Sudah Dibayar (Lunas)
             </a>
-            <a href="{{ route('superadmin.orders.index', ['payment_status' => 'pending']) }}" 
+            <a href="{{ route('superadmin.orders.index', array_merge(['payment_status' => 'pending'], request()->has('per_page') ? ['per_page' => request('per_page')] : [])) }}" 
                class="px-3.5 py-1.5 rounded-lg text-xs font-semibold transition {{ request('payment_status') === 'pending' ? 'bg-yellow-600 text-white shadow-sm' : 'bg-gray-100 text-gray-700 hover:bg-gray-200' }}">
                 Belum Dibayar
             </a>
@@ -142,7 +151,7 @@
         <!-- Filter & Export -->
         <div class="flex justify-between mb-4">
            <!-- Replace existing filter section with this improved version -->
-<div class="flex flex-wrap justify-between mb-4">
+<div class="flex flex-wrap justify-between mb-4 w-full">
     <div class="flex flex-wrap gap-2 mb-2 md:mb-0">
         <!-- Date Range Filter -->
         <form action="{{ route('superadmin.orders.index') }}" method="GET" class="flex flex-wrap gap-2">
@@ -152,6 +161,12 @@
             @endif
             @if(request()->has('payment_status'))
                 <input type="hidden" name="payment_status" value="{{ request('payment_status') }}">
+            @endif
+            @if(request()->has('per_page'))
+                <input type="hidden" name="per_page" value="{{ request('per_page') }}">
+            @endif
+            @if(request()->has('search'))
+                <input type="hidden" name="search" value="{{ request('search') }}">
             @endif
             
             <div class="flex items-center gap-2">
@@ -166,8 +181,8 @@
                     <i class="fas fa-filter mr-1"></i> Filter
                 </button>
                 
-                @if(request()->hasAny(['start_date', 'end_date', 'status', 'payment_status']))
-                    <a href="{{ route('superadmin.orders.index') }}" class="bg-gray-500 text-white px-3 py-2 rounded-lg text-sm hover:bg-gray-600 transition">
+                @if(request()->hasAny(['start_date', 'end_date', 'status', 'payment_status', 'search']))
+                    <a href="{{ route('superadmin.orders.index', request()->has('per_page') ? ['per_page' => request('per_page')] : []) }}" class="bg-gray-500 text-white px-3 py-2 rounded-lg text-sm hover:bg-gray-600 transition">
                         <i class="fas fa-times mr-1"></i> Reset
                     </a>
                 @endif
@@ -175,10 +190,35 @@
         </form>
     </div>
     
-    <div class="flex flex-wrap gap-2">
+    <div class="flex flex-wrap items-center gap-2">
+        <!-- Per Page Filter -->
+        <form action="{{ route('superadmin.orders.index') }}" method="GET" class="inline-block">
+            @if(request()->has('start_date'))
+                <input type="hidden" name="start_date" value="{{ request('start_date') }}">
+            @endif
+            @if(request()->has('end_date'))
+                <input type="hidden" name="end_date" value="{{ request('end_date') }}">
+            @endif
+            @if(request()->has('status'))
+                <input type="hidden" name="status" value="{{ request('status') }}">
+            @endif
+            @if(request()->has('payment_status'))
+                <input type="hidden" name="payment_status" value="{{ request('payment_status') }}">
+            @endif
+            @if(request()->has('search'))
+                <input type="hidden" name="search" value="{{ request('search') }}">
+            @endif
+            <select name="per_page" onchange="this.form.submit()" 
+                class="border border-gray-300 rounded-lg px-3 py-2 text-sm focus:ring-purple-700 focus:border-purple-700 font-semibold bg-white cursor-pointer" title="Jumlah pesanan per halaman">
+                <option value="25" {{ request('per_page', 25) == 25 ? 'selected' : '' }}>25 / hal</option>
+                <option value="50" {{ request('per_page') == 50 ? 'selected' : '' }}>50 / hal</option>
+                <option value="100" {{ request('per_page') == 100 ? 'selected' : '' }}>100 / hal</option>
+                <option value="10" {{ request('per_page') == 10 ? 'selected' : '' }}>10 / hal</option>
+            </select>
+        </form>
+
         <!-- Order Status Filter -->
         <form action="{{ route('superadmin.orders.index') }}" method="GET" class="inline-block">
-            <!-- Preserve date filters if they exist -->
             @if(request()->has('start_date'))
                 <input type="hidden" name="start_date" value="{{ request('start_date') }}">
             @endif
@@ -187,6 +227,12 @@
             @endif
             @if(request()->has('payment_status'))
                 <input type="hidden" name="payment_status" value="{{ request('payment_status') }}">
+            @endif
+            @if(request()->has('per_page'))
+                <input type="hidden" name="per_page" value="{{ request('per_page') }}">
+            @endif
+            @if(request()->has('search'))
+                <input type="hidden" name="search" value="{{ request('search') }}">
             @endif
             
             <select name="status" onchange="this.form.submit()" 
@@ -202,7 +248,6 @@
         
         <!-- Payment Status Filter -->
         <form action="{{ route('superadmin.orders.index') }}" method="GET" class="inline-block">
-            <!-- Preserve date filters if they exist -->
             @if(request()->has('start_date'))
                 <input type="hidden" name="start_date" value="{{ request('start_date') }}">
             @endif
@@ -211,6 +256,12 @@
             @endif
             @if(request()->has('status'))
                 <input type="hidden" name="status" value="{{ request('status') }}">
+            @endif
+            @if(request()->has('per_page'))
+                <input type="hidden" name="per_page" value="{{ request('per_page') }}">
+            @endif
+            @if(request()->has('search'))
+                <input type="hidden" name="search" value="{{ request('search') }}">
             @endif
             
             <select name="payment_status" onchange="this.form.submit()" 
@@ -232,9 +283,75 @@
             <i class="fas fa-file-pdf mr-2"></i> Export PDF
         </a>  
     
-        <a href="{{ route('superadmin.orders.exportExcel') }}{{ request()->getQueryString() ? '?'.request()->getQueryString() : '' }}" class="bg-green-600 text-white px-4 py-2 rounded-lg text-sm hover:bg-green-700 transition flex items-center">
-            <i class="fas fa-file-excel mr-2"></i> Export Excel
-        </a>
+        <!-- Rekap Excel Dropdown Menu (Harian, Mingguan, Bulanan & Menu Rekap) -->
+        <div x-data="{ openExcelMenu: false }" class="relative inline-block text-left">
+            <button @click="openExcelMenu = !openExcelMenu" @click.away="openExcelMenu = false" type="button" 
+                    class="bg-emerald-600 text-white px-3.5 py-2 rounded-lg text-sm font-semibold hover:bg-emerald-700 transition flex items-center gap-1.5 shadow-sm"
+                    title="Menu Rekap Transaksi Excel (Harian, Mingguan, Bulanan)">
+                <i class="fas fa-file-excel text-base"></i>
+                <span>Rekap Excel</span>
+                <i class="fas fa-chevron-down text-xs ml-1 transition-transform" :class="openExcelMenu ? 'rotate-180' : ''"></i>
+            </button>
+
+            <div x-show="openExcelMenu" x-cloak
+                 x-transition:enter="transition ease-out duration-100"
+                 x-transition:enter-start="transform opacity-0 scale-95"
+                 x-transition:enter-end="transform opacity-100 scale-100"
+                 x-transition:leave="transition ease-in duration-75"
+                 x-transition:leave-start="transform opacity-100 scale-100"
+                 x-transition:leave-end="transform opacity-0 scale-95"
+                 class="absolute right-0 mt-2 w-72 rounded-xl shadow-xl bg-white ring-1 ring-black ring-opacity-5 divide-y divide-gray-100 focus:outline-none z-50">
+                <div class="px-4 py-3 bg-emerald-50/70 rounded-t-xl">
+                    <p class="text-xs font-bold text-emerald-900 flex items-center gap-1.5">
+                        <i class="fas fa-file-spreadsheet text-emerald-600"></i>
+                        Rekapitulasi Transaksi Excel
+                    </p>
+                    <p class="text-[11px] text-emerald-700 mt-0.5">Pilih periode unduh cepat atau buka halaman rekap:</p>
+                </div>
+                <div class="py-1">
+                    <a href="{{ route('superadmin.orders.rekap') }}" class="flex items-center gap-2.5 px-4 py-2.5 text-xs text-gray-800 hover:bg-emerald-50 hover:text-emerald-800 font-bold transition">
+                        <i class="fas fa-chart-line text-emerald-600 w-4"></i>
+                        <span>Buka Menu Rekap Transaksi Lengkap</span>
+                    </a>
+                </div>
+                <div class="py-1 text-xs">
+                    <a href="{{ route('superadmin.orders.exportRekapExcel', ['period_type' => 'daily', 'daily_preset' => 'today']) }}" 
+                       class="flex items-center justify-between px-4 py-2 text-gray-700 hover:bg-gray-100 transition">
+                        <span class="flex items-center gap-2">
+                            <i class="fas fa-sun text-amber-500 w-4"></i>
+                            <span>Rekap Harian (Hari Ini)</span>
+                        </span>
+                        <span class="text-[10px] text-gray-400 font-mono">.xlsx</span>
+                    </a>
+                    <a href="{{ route('superadmin.orders.exportRekapExcel', ['period_type' => 'weekly', 'weekly_preset' => 'this_week']) }}" 
+                       class="flex items-center justify-between px-4 py-2 text-gray-700 hover:bg-gray-100 transition">
+                        <span class="flex items-center gap-2">
+                            <i class="fas fa-calendar-week text-blue-500 w-4"></i>
+                            <span>Rekap Mingguan (Minggu Ini)</span>
+                        </span>
+                        <span class="text-[10px] text-gray-400 font-mono">.xlsx</span>
+                    </a>
+                    <a href="{{ route('superadmin.orders.exportRekapExcel', ['period_type' => 'monthly', 'monthly_preset' => 'this_month']) }}" 
+                       class="flex items-center justify-between px-4 py-2 text-gray-700 hover:bg-gray-100 transition">
+                        <span class="flex items-center gap-2">
+                            <i class="fas fa-calendar-alt text-purple-600 w-4"></i>
+                            <span>Rekap Bulanan (Bulan Ini)</span>
+                        </span>
+                        <span class="text-[10px] text-gray-400 font-mono">.xlsx</span>
+                    </a>
+                </div>
+                <div class="py-1 text-xs">
+                    <a href="{{ route('superadmin.orders.exportExcel') }}{{ request()->getQueryString() ? '?'.request()->getQueryString() : '' }}" 
+                       class="flex items-center justify-between px-4 py-2 text-gray-600 hover:bg-gray-100 transition">
+                        <span class="flex items-center gap-2">
+                            <i class="fas fa-filter text-gray-400 w-4"></i>
+                            <span>Unduh Sesuai Filter Tabel Saat Ini</span>
+                        </span>
+                        <span class="text-[10px] text-gray-400 font-mono">.xlsx</span>
+                    </a>
+                </div>
+            </div>
+        </div>
 
         <form action="{{ route('superadmin.orders.cleanup-proofs') }}" method="POST" class="inline" onsubmit="return confirm('Apakah Anda yakin ingin membersihkan semua berkas bukti transfer lama yang berumur lebih dari 6 bulan? Berkas foto fisik akan dihapus dari storage untuk menghemat ruang disk, tetapi data transaksi & laporan pesanan tetap aman.');">
             @csrf
@@ -346,7 +463,7 @@
                                                 <i class="fas fa-search-plus"></i>
                                             </div>
                                         </a>
-                                        @if($order->payment_status === 'waiting_confirmation' || ($order->status === 'pending' && $order->payment_status !== 'paid'))
+                                        @if($order->payment_status === 'waiting_confirmation' || ($order->status === 'pending' && !in_array($order->payment_status, ['paid', 'rejected', 'expired', 'canceled'])))
                                             <span class="mt-1 px-1.5 py-0.5 text-[9px] font-extrabold bg-amber-500 text-white rounded shadow-xs uppercase tracking-wider animate-pulse">
                                                 Perlu Verifikasi
                                             </span>
@@ -399,7 +516,7 @@
                                 </div>
                             </td>
                             <td class="px-6 py-4">
-                                <span>{{ \Carbon\Carbon::parse($order->paid_at)->format('d M Y, H:i') }}</span>
+                                <span>{{ $order->paid_at ? \Carbon\Carbon::parse($order->paid_at)->format('d M Y, H:i') : '-' }}</span>
                             </td>
                             <td class="px-6 py-4">
                                 <div class="flex justify-center items-center gap-1.5">
@@ -417,7 +534,7 @@
                                             </button>
                                         </form>
                                     @endif
-                                    @if($order->payment_status === 'waiting_confirmation' || ($order->status === 'pending' && !empty($order->bukti_transfer) && $order->payment_status !== 'paid'))
+                                    @if($order->payment_status === 'waiting_confirmation' || ($order->status === 'pending' && !empty($order->bukti_transfer) && !in_array($order->payment_status, ['paid', 'rejected', 'expired', 'canceled'])))
                                         <div x-data="{ openVerify: false }" class="inline-block">
                                             <button x-on:click="$dispatch('open-detail-{{ $order->id }}')" class="px-2.5 py-1.5 text-white text-xs bg-amber-500 hover:bg-amber-600 rounded-md transition flex items-center font-bold shadow-xs animate-pulse" title="Verifikasi Pembayaran">
                                                 <i class="fas fa-check-double mr-1"></i> Verifikasi
@@ -598,7 +715,7 @@
                             <div>
                                 <div class="flex justify-between items-center mb-2">
                                     <label class="block text-xs font-bold text-gray-700">Bukti Transfer</label>
-                                    @if($order->payment_status === 'waiting_confirmation' || ($order->status === 'pending' && !empty($order->bukti_transfer) && $order->payment_status !== 'paid'))
+                                    @if($order->payment_status === 'waiting_confirmation' || ($order->status === 'pending' && !empty($order->bukti_transfer) && !in_array($order->payment_status, ['paid', 'rejected', 'expired', 'canceled'])))
                                         <span class="px-2 py-0.5 text-[10px] font-extrabold bg-amber-500 text-white rounded-full animate-pulse">
                                             Menunggu Verifikasi
                                         </span>
@@ -877,10 +994,10 @@
                                                             </div>
                                                             <div>
                                                                 <label class="block text-sm font-medium text-gray-700 text-left">Metode Pembayaran</label>
-                                                                <select name="payment_method" id="payment_method" onchange="toggleMembershipForm()" style="width: 100%; padding: 8px; border: 1px solid #ccc;">
-                                                                    <option value="wa" {{ old('payment_method') == 'wa' ? 'selected' : '' }}>WhatsApp</option>
-                                                                    <option value="cod" {{ old('payment_method') == 'code' ? 'selected' : '' }}>Cash On Delivery (COD)</option>
-                                                                    <option value="transfer" {{ old('payment_method') == 'transfer' ? 'selected' : '' }}>Transfer Rekening Bank</option>
+                                                                <select name="payment_method" id="payment_method" style="width: 100%; padding: 8px; border: 1px solid #ccc;">
+                                                                    <option value="wa" {{ old('payment_method', $order->payment_method) == 'wa' ? 'selected' : '' }}>WhatsApp</option>
+                                                                    <option value="cod" {{ old('payment_method', $order->payment_method) == 'cod' ? 'selected' : '' }}>Cash On Delivery (COD)</option>
+                                                                    <option value="transfer" {{ old('payment_method', $order->payment_method) == 'transfer' ? 'selected' : '' }}>Transfer Rekening Bank</option>
                                                                 </select>
                                                             </div>
                                                            <div>
@@ -898,7 +1015,11 @@
                                                                 <label class="block text-sm font-medium text-gray-700 text-left">Status Pembayaran</label>
                                                                 <select name="payment_status" class="w-full border border-gray-300 rounded-md px-3 py-2">
                                                                     <option value="pending" {{ old('payment_status', $order->payment_status) == 'pending' ? 'selected' : '' }}>Belum Dibayar</option>
+                                                                    <option value="waiting_confirmation" {{ old('payment_status', $order->payment_status) == 'waiting_confirmation' ? 'selected' : '' }}>Menunggu Verifikasi</option>
                                                                     <option value="paid" {{ old('payment_status', $order->payment_status) == 'paid' ? 'selected' : '' }}>Sudah Dibayar</option>
+                                                                    <option value="rejected" {{ old('payment_status', $order->payment_status) == 'rejected' ? 'selected' : '' }}>Bukti Ditolak</option>
+                                                                    <option value="expired" {{ old('payment_status', $order->payment_status) == 'expired' ? 'selected' : '' }}>Kadaluarsa</option>
+                                                                    <option value="canceled" {{ old('payment_status', $order->payment_status) == 'canceled' ? 'selected' : '' }}>Dibatalkan</option>
                                                                 </select>
                                                             </div>
                                                             
@@ -916,7 +1037,7 @@
                                                             <div>
                                                                 <label class="block text-sm font-medium text-gray-700 text-left">Terbayar Pada :</label>
                                                                 <input type="datetime-local" name="paid_at"
-                                                                value="{{ old('paid_at', \Carbon\Carbon::parse($order->paid_at)->format('Y-m-d\TH:i')) }}"
+                                                                value="{{ old('paid_at', $order->paid_at ? \Carbon\Carbon::parse($order->paid_at)->format('Y-m-d\TH:i') : '') }}"
                                                                 class="w-full border border-gray-300 rounded-md px-3 py-2 focus:ring focus:ring-blue-200" />
                                                             
                                                             </div>
@@ -991,45 +1112,58 @@
         </div>
 
         <!-- Pagination -->
-        <div class="mt-4">
-            {{ $orders->links('vendor.pagination.custom') }}
+        <div class="mt-4 flex flex-col sm:flex-row justify-between items-center gap-3">
+            <div class="text-xs text-gray-500 font-medium">
+                Menampilkan <span class="font-bold text-gray-700">{{ $orders->firstItem() ?? 0 }}</span> - <span class="font-bold text-gray-700">{{ $orders->lastItem() ?? 0 }}</span> dari <span class="font-bold text-gray-700">{{ $orders->total() }}</span> pesanan ({{ $orders->perPage() }} per halaman)
+            </div>
+            <div>
+                {{ $orders->links('vendor.pagination.custom') }}
+            </div>
         </div>
     </div>
 </div>
 <!-- Toast Notification -->
-<div id="toast-success" class="fixed top-20 right-4 flex items-center w-full max-w-xs p-4 mb-4 text-gray-500 bg-white rounded-lg shadow-sm hidden" role="alert">
-    <div class="inline-flex items-center justify-center shrink-0 w-8 h-8 text-purple-500 bg-purple-100 rounded-lg">
-        <svg class="w-5 h-5" aria-hidden="true" xmlns="http://www.w3.org/2000/svg" fill="currentColor" viewBox="0 0 20 20">
-            <path d="M10 .5a9.5 9.5 0 1 0 9.5 9.5A9.51 9.51 0 0 0 10 .5Zm3.707 8.207-4 4a1 1 0 0 1-1.414 0l-2-2a1 1 0 0 1 1.414-1.414L9 10.586l3.293-3.293a1 1 0 0 1 1.414 1.414Z"/>
-        </svg>
-        <span class="sr-only">Check icon</span>
+<div id="toast-success" class="fixed top-20 right-4 flex items-center w-full max-w-md p-4 mb-4 text-gray-800 bg-white rounded-xl shadow-xl border border-emerald-300 hidden z-50 animate__animated animate__fadeInDown" role="alert">
+    <div class="inline-flex items-center justify-center shrink-0 w-9 h-9 text-emerald-600 bg-emerald-100 rounded-lg mr-3">
+        <i class="fas fa-check-circle text-lg"></i>
     </div>
-    <div class="ms-3 text-sm font-normal">Data berhasil diperbaharui</div>
-    <button type="button" id="close-toast" class="ms-auto -mx-1.5 -my-1.5 bg-white text-gray-400 hover:text-gray-900 rounded-lg focus:ring-2 focus:ring-gray-300 p-1.5 hover:bg-gray-100 inline-flex items-center justify-center h-8 w-8" aria-label="Close">
+    <div class="text-sm font-semibold text-gray-800 flex-1">{{ session('success') ?? 'Data berhasil diperbaharui' }}</div>
+    <button type="button" id="close-toast" class="ms-auto -mx-1.5 -my-1.5 bg-white text-gray-400 hover:text-gray-900 rounded-lg p-1.5 hover:bg-gray-100 inline-flex items-center justify-center h-8 w-8">
         <span class="sr-only">Close</span>
-        <svg class="w-3 h-3" aria-hidden="true" xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 14 14">
-            <path stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="m1 1 6 6m0 0 6 6M7 7l6-6M7 7l-6 6"/>
-        </svg>
+        <svg class="w-3 h-3" fill="none" viewBox="0 0 14 14"><path stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="m1 1 6 6m0 0 6 6M7 7l6-6M7 7l-6 6"/></svg>
+    </button>
+</div>
+
+<div id="toast-error" class="fixed top-20 right-4 flex items-center w-full max-w-md p-4 mb-4 text-red-900 bg-red-50 rounded-xl shadow-xl border border-red-300 hidden z-50 animate__animated animate__shakeX" role="alert">
+    <div class="inline-flex items-center justify-center shrink-0 w-9 h-9 text-red-600 bg-red-100 rounded-lg mr-3">
+        <i class="fas fa-exclamation-triangle text-lg"></i>
+    </div>
+    <div class="text-sm font-semibold text-red-800 flex-1">{{ session('error') }}</div>
+    <button type="button" onclick="document.getElementById('toast-error').classList.add('hidden')" class="ms-auto -mx-1.5 -my-1.5 bg-red-50 text-red-400 hover:text-red-900 rounded-lg p-1.5 hover:bg-red-100 inline-flex items-center justify-center h-8 w-8">
+        <span class="sr-only">Close</span>
+        <svg class="w-3 h-3" fill="none" viewBox="0 0 14 14"><path stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="m1 1 6 6m0 0 6 6M7 7l6-6M7 7l-6 6"/></svg>
     </button>
 </div>
 
 <script>
     document.addEventListener("DOMContentLoaded", function() {
         @if (session('success'))
-            document.getElementById('toast-success').classList.remove('hidden');
+            document.getElementById('toast-success')?.classList.remove('hidden');
+            if (typeof toastr !== 'undefined') { toastr.success("{{ session('success') }}"); }
             setTimeout(() => {
-                document.getElementById('toast-success').classList.add('hidden');
-            }, 3500);
+                document.getElementById('toast-success')?.classList.add('hidden');
+            }, 6000);
         @endif
         @if (session('error'))
-            toastr.error("{{ session('error') }}");
+            document.getElementById('toast-error')?.classList.remove('hidden');
+            if (typeof toastr !== 'undefined') { toastr.error("{{ session('error') }}"); }
         @endif
         @if (session('warning'))
-            toastr.warning("{{ session('warning') }}");
+            if (typeof toastr !== 'undefined') { toastr.warning("{{ session('warning') }}"); }
         @endif
 
         document.getElementById('close-toast')?.addEventListener('click', function() {
-            document.getElementById('toast-success').classList.add('hidden');
+            document.getElementById('toast-success')?.classList.add('hidden');
         });
     });
 

@@ -8,8 +8,10 @@ use App\Models\OrderItem;
 use App\Models\Membership;
 use App\Models\Cart;
 use App\Models\Product;
+use App\Models\User;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
+use Illuminate\Support\Facades\DB;
 use Carbon\Carbon;
 use Illuminate\Support\Str;
 
@@ -45,30 +47,17 @@ class OrderController extends Controller
         $user = Auth::user(); // User yang sedang login
         $membership = Membership::where('user_id', $user->id)->first();
         if (!$membership) {
-            try {
-                $membership = Membership::firstOrCreate(
-                    ['user_id' => $user->id],
-                    [
-                        'nama_toko' => $user->nama_lengkap ?? $user->username ?? 'Toko Mitra Wowin',
-                        'alamat' => 'Jl. Raya Trenggalek - Tulungagung No. KM 07, Pogalan, Trenggalek, Jawa Timur 66371',
-                        'no_hp' => $user->no_hp ?? $user->no_telp ?? '081216301220',
-                        'nama_sales' => 'Pusat Wowin',
-                        'level_membership' => 'Bronze',
-                        'status_acc' => 'approved',
-                    ]
-                );
-            } catch (\Throwable $e) {
-                \Illuminate\Support\Facades\Log::warning('Gagal auto-create membership di index: ' . $e->getMessage());
-                $membership = new Membership([
-                    'user_id' => $user->id,
-                    'nama_toko' => $user->nama_lengkap ?? $user->username ?? 'Toko Mitra Wowin',
-                    'alamat' => 'Jl. Raya Trenggalek - Tulungagung No. KM 07, Pogalan, Trenggalek, Jawa Timur 66371',
-                    'no_hp' => $user->no_hp ?? $user->no_telp ?? '081216301220',
-                    'nama_sales' => 'Pusat Wowin',
-                    'level_membership' => 'Bronze',
-                    'status_acc' => 'approved',
-                ]);
-            }
+            // Jangan auto-approve atau membuat record Membership palsu di DB (bypass ACC Admin).
+            // Gunakan objek placeholder sementara khusus tampilan form checkout.
+            $membership = new Membership([
+                'user_id' => $user->id,
+                'nama_toko' => $user->nama_lengkap ?? $user->username ?? 'Pelanggan Wowin',
+                'alamat' => '-',
+                'no_hp' => $user->no_hp ?? $user->no_telp ?? '-',
+                'nama_sales' => '-',
+                'level_membership' => 'reguler',
+                'status_acc' => 'pending',
+            ]);
         }
     
         $subtotal = 0;
@@ -122,7 +111,7 @@ class OrderController extends Controller
 
         // Hitung estimasi berat pesanan (Kg) sesuai acuan timbangan fisik & J&T
         $totalWeightKg = \App\Services\JntService::calculateCartWeight($cartItems);
-        $shippingCalculation = \App\Services\JntService::calculateShippingCost($totalWeightKg, $membership->alamat ?? '-', $subtotal);
+        $shippingCalculation = \App\Services\JntService::calculateShippingCost($totalWeightKg, $membership->alamat ?? '-', $subtotal, $user->kantor_cabang);
         $shippingCost = (float) ($shippingCalculation['shipping_cost'] ?? 0);
         $shippingDiscount = (float) ($shippingCalculation['shipping_discount'] ?? 0);
         $netShippingCost = (float) ($shippingCalculation['net_shipping_cost'] ?? $shippingCost);
@@ -166,6 +155,7 @@ class OrderController extends Controller
         $request->validate([
             'metode_pembayaran' => ['required', 'string', \Illuminate\Validation\Rule::in($activePaymentCodes)],
             'catatan' => 'nullable|string',
+            'alamat' => 'nullable|string',
         ], [
             'metode_pembayaran.in' => 'Metode pembayaran yang dipilih sedang dinonaktifkan oleh Admin.',
         ]);
@@ -173,32 +163,27 @@ class OrderController extends Controller
         $user = Auth::user();
         $membership = $user->membership;
         if (!$membership) {
-            try {
-                $membership = Membership::firstOrCreate(
-                    ['user_id' => $user->id],
-                    [
-                        'nama_toko' => $user->nama_lengkap ?? $user->username ?? 'Toko Mitra Wowin',
-                        'alamat' => 'Jl. Raya Trenggalek - Tulungagung No. KM 07, Pogalan, Trenggalek, Jawa Timur 66371',
-                        'no_hp' => $user->no_hp ?? $user->no_telp ?? '081216301220',
-                        'nama_sales' => 'Pusat Wowin',
-                        'level_membership' => 'Bronze',
-                        'status_acc' => 'approved',
-                    ]
-                );
-            } catch (\Throwable $e) {
-                \Illuminate\Support\Facades\Log::warning('Gagal auto-create membership di store: ' . $e->getMessage());
-                $membership = new Membership([
-                    'user_id' => $user->id,
-                    'nama_toko' => $user->nama_lengkap ?? $user->username ?? 'Toko Mitra Wowin',
-                    'alamat' => 'Jl. Raya Trenggalek - Tulungagung No. KM 07, Pogalan, Trenggalek, Jawa Timur 66371',
-                    'no_hp' => $user->no_hp ?? $user->no_telp ?? '081216301220',
-                    'nama_sales' => 'Pusat Wowin',
-                    'level_membership' => 'Bronze',
-                    'status_acc' => 'approved',
-                ]);
-            }
+            // Jangan auto-approve membership di DB untuk pelanggan reguler
+            $membership = new Membership([
+                'user_id' => $user->id,
+                'nama_toko' => $user->nama_lengkap ?? $user->username ?? 'Pelanggan Wowin',
+                'alamat' => '-',
+                'no_hp' => $user->no_hp ?? $user->no_telp ?? '-',
+                'nama_sales' => '-',
+                'level_membership' => 'reguler',
+                'status_acc' => 'pending',
+            ]);
         }
         
+        // Tentukan alamat pengiriman (prioritaskan alamat yang diisi/diubah di checkout jika ada)
+        $alamatPengiriman = ($request->filled('alamat') && trim($request->alamat) !== '-')
+            ? trim($request->alamat)
+            : ($membership->alamat ?? '-');
+
+        if ($request->filled('alamat') && trim($request->alamat) !== '-' && $membership && $membership->exists) {
+            $membership->update(['alamat' => $alamatPengiriman]);
+        }
+
         // Cek jika ada produk quick buy di session
         $cartItems = collect();
         $subtotal = 0;
@@ -230,6 +215,12 @@ class OrderController extends Controller
             if ($cartItems->isEmpty()) {
                 return redirect()->back()->with('error', 'Keranjang Anda kosong.');
             }
+
+            foreach ($cartItems as $item) {
+                if ($item->bundling && $item->bundling->is_archived) {
+                    return redirect()->back()->with('error', "Promo bundling '{$item->bundling->nama_bundling}' sudah diarsipkan dan tidak tersedia. Silakan hapus dari keranjang terlebih dahulu.");
+                }
+            }
     
           $subtotal = $cartItems->sum(function ($item) {
     if ($item->bundling !== null) {
@@ -248,82 +239,94 @@ class OrderController extends Controller
 
         // Hitung estimasi berat pesanan (Kg) sesuai acuan timbangan fisik & J&T
         $totalWeightKg = \App\Services\JntService::calculateCartWeight($cartItems);
-        $shippingCalculation = \App\Services\JntService::calculateShippingCost($totalWeightKg, $membership->alamat ?? '-', $subtotal);
+        $shippingCalculation = \App\Services\JntService::calculateShippingCost($totalWeightKg, $alamatPengiriman, $subtotal, $user->kantor_cabang);
         $shippingCost = (float) ($shippingCalculation['shipping_cost'] ?? 0);
         $shippingDiscount = (float) ($shippingCalculation['shipping_discount'] ?? 0);
         $netShippingCost = (float) ($shippingCalculation['net_shipping_cost'] ?? $shippingCost);
         $voucherCode = $shippingCalculation['voucher_code'] ?? null;
 
-        // Hitung potongan poin loyalitas (1 Poin = Rp 1)
-        $pointsUsed = 0;
-        $potonganPoin = 0;
-        $totalBeforePoints = $totalAfterDiscount + $netShippingCost;
-        if ($request->has('use_points') && ($user->total_points ?? 0) > 0) {
-            $pointsUsed = min((int)$user->total_points, (int)floor($totalBeforePoints));
-            $potonganPoin = (float)$pointsUsed;
-            $user->decrement('total_points', $pointsUsed);
-        }
-        $total = max(0, $totalBeforePoints - $potonganPoin);
-
-        $invoiceNumber = 'INV-' . strtoupper(uniqid());
+        // Hitung potongan poin loyalitas (1 Poin = Rp 1) & simpan Order secara atomik
         $paymentMethod = $request->input('metode_pembayaran');
-        $status = 'pending';
-    
-        // Simpan ke tabel orders
-        $order = Order::create([
-            'user_id' => $user->id,
-            'invoice_number' => $invoiceNumber,
-            'total' => $total,
-            'points_used' => $pointsUsed,
-            'potongan_poin' => $potonganPoin,
-            'shipping_courier' => 'J&T Express (EZ)',
-            'total_weight_kg' => $totalWeightKg,
-            'shipping_cost' => $shippingCost,
-            'shipping_discount' => $shippingDiscount,
-            'voucher_code' => $voucherCode,
-            'shipping_status' => 'Menunggu Diproses',
-            'status' => 'pending',
-            'bukti_transfer' => null,
-            'payment_method' => $paymentMethod,
-            'payment_status' => 'pending',
-            'payment_deadline' => ($paymentMethod === 'transfer') ? \Carbon\Carbon::now()->addHours(24) : null,
-            'alamat' => $membership->alamat ?? '-',
-            'catatan' => $request->input('catatan'),
-            'paid_amount' => $total,
-            'paid_at' => null,
-        ]);
-    
-foreach ($cartItems as $cart) {
-    if ($cart->bundling) {
-        // ✅ Produk bundling: simpan sebagai 1 baris order_items
-        $bundling = $cart->bundling;
+        $order = DB::transaction(function () use (
+            $request,
+            $user,
+            $cartItems,
+            $totalAfterDiscount,
+            $totalWeightKg,
+            $shippingCost,
+            $shippingDiscount,
+            $netShippingCost,
+            $voucherCode,
+            $alamatPengiriman,
+            $paymentMethod
+        ) {
+            $lockedUser = User::where('id', $user->id)->lockForUpdate()->first();
+            $pointsUsed = 0;
+            $potonganPoin = 0;
+            $totalBeforePoints = $totalAfterDiscount + $netShippingCost;
+            if ($request->has('use_points') && ($lockedUser->total_points ?? 0) > 0) {
+                $pointsUsed = min((int) $lockedUser->total_points, (int) floor($totalBeforePoints));
+                $potonganPoin = (float) $pointsUsed;
+                $lockedUser->decrement('total_points', $pointsUsed);
+            }
+            $total = max(0, $totalBeforePoints - $potonganPoin);
 
-        OrderItem::create([
-            'order_id'     => $order->id,
-            'product_id'   => null, // bundling tidak punya product_id spesifik
-            'bundling_id'  => $bundling->id_bundling,
-            'product_name' => 'Bundling: ' . $bundling->nama_bundling,
-            'quantity'     => $cart->quantity,
-            'price'        => $bundling->price ?? 0,
-        ]);
-    } elseif ($cart->product) {
-        // ✅ Produk biasa
-        $product = $cart->product;
+            $invoiceNumber = 'INV-' . strtoupper(uniqid());
 
-        OrderItem::create([
-            'order_id'     => $order->id,
-            'product_id'   => $product->id_product,
-            'bundling_id'  => null,
-            'product_name' => $product->nama_produk . ' (' . Str::ucfirst($cart->unit ?? 'karton') . ')',
-            'quantity'     => $cart->quantity,
-            'price'        => $cart->price,
-        ]);
-    }
-}
+            $order = Order::create([
+                'user_id' => $lockedUser->id,
+                'invoice_number' => $invoiceNumber,
+                'total' => $total,
+                'points_used' => $pointsUsed,
+                'potongan_poin' => $potonganPoin,
+                'shipping_courier' => 'J&T Express (EZ)',
+                'total_weight_kg' => $totalWeightKg,
+                'shipping_cost' => $shippingCost,
+                'shipping_discount' => $shippingDiscount,
+                'voucher_code' => $voucherCode,
+                'shipping_status' => 'Menunggu Diproses',
+                'status' => 'pending',
+                'bukti_transfer' => null,
+                'payment_method' => $paymentMethod,
+                'payment_status' => 'pending',
+                'payment_deadline' => ($paymentMethod === 'transfer') ? \Carbon\Carbon::now()->addHours(24) : null,
+                'alamat' => $alamatPengiriman,
+                'catatan' => $request->input('catatan'),
+                'paid_amount' => $total,
+                'paid_at' => null,
+            ]);
 
+            foreach ($cartItems as $cart) {
+                if ($cart->bundling) {
+                    $bundling = $cart->bundling;
 
-        // Kosongkan keranjang setelah pesanan
-        $user->cart()->delete();
+                    OrderItem::create([
+                        'order_id'     => $order->id,
+                        'product_id'   => null,
+                        'bundling_id'  => $bundling->id_bundling,
+                        'product_name' => 'Bundling: ' . $bundling->nama_bundling,
+                        'quantity'     => $cart->quantity,
+                        'price'        => $bundling->price ?? 0,
+                    ]);
+                } elseif ($cart->product) {
+                    $product = $cart->product;
+
+                    OrderItem::create([
+                        'order_id'     => $order->id,
+                        'product_id'   => $product->id_product,
+                        'bundling_id'  => null,
+                        'product_name' => $product->nama_produk . ' (' . Str::ucfirst($cart->unit ?? 'karton') . ')',
+                        'quantity'     => $cart->quantity,
+                        'price'        => $cart->price,
+                    ]);
+                }
+            }
+
+            // Kosongkan keranjang setelah pesanan
+            $lockedUser->cart()->delete();
+
+            return $order;
+        });
     
         // Redirect dengan sukses dan ID pesanan
         return redirect()->route('public.trackings.index', ['id' => $order->id])

@@ -81,7 +81,7 @@ class _EditProfileScreenState extends State<EditProfileScreen> {
       );
 
       // Jika user menekan tombol centang/selesai memotong
-      if (croppedFile != null) {
+      if (croppedFile != null && mounted) {
         setState(() {
           _imageFile = File(croppedFile.path);
         });
@@ -126,7 +126,7 @@ class _EditProfileScreenState extends State<EditProfileScreen> {
       if (!mounted) return;
       ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('Terjadi kesalahan jaringan.'), backgroundColor: Colors.red));
     } finally {
-      setState(() => _isLoading = false);
+      if (mounted) setState(() => _isLoading = false);
     }
   }
 

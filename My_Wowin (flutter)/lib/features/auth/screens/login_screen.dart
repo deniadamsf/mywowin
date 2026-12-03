@@ -5,6 +5,7 @@ import '../../../core/theme/wowin_theme.dart';
 import '../providers/auth_provider.dart';
 import 'register_screen.dart';
 import 'forgot_password_screen.dart';
+import 'otp_verification_screen.dart';
 
 class LoginScreen extends ConsumerStatefulWidget {
   const LoginScreen({super.key});
@@ -88,10 +89,31 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
       Navigator.pop(context);
     } else {
       if (!mounted) return;
-      final errorMsg = ref.read(authProvider).errorMessage;
+      final authState = ref.read(authProvider);
+      final errorMsg = authState.errorMessage;
+      final lowerErr = (errorMsg ?? '').toLowerCase();
+      final bool needsOtp = authState.pendingOtpEmail != null ||
+          lowerErr.contains('otp') ||
+          lowerErr.contains('belum aktif');
+
       ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(content: Text(errorMsg ?? 'Login Gagal. Periksa kembali data Anda.'), backgroundColor: Colors.red),
+        SnackBar(
+          content: Text(errorMsg ?? 'Login Gagal. Periksa kembali data Anda.'),
+          backgroundColor: needsOtp ? Colors.orange.shade800 : Colors.red,
+        ),
       );
+
+      if (needsOtp) {
+        final targetEmail = authState.pendingOtpEmail ?? (username.contains('@') ? username : null);
+        if (targetEmail != null && targetEmail.isNotEmpty) {
+          Navigator.push(
+            context,
+            MaterialPageRoute(
+              builder: (context) => OtpVerificationScreen(email: targetEmail),
+            ),
+          );
+        }
+      }
     }
   }
 

@@ -8,6 +8,7 @@ import '../../../core/theme/wowin_theme.dart';
 import '../../../core/widgets/wowin_cached_image.dart';
 import '../../auth/providers/auth_provider.dart';
 import '../../auth/screens/login_screen.dart';
+import '../../cart/providers/cart_provider.dart';
 
 class PromoDetailScreen extends ConsumerStatefulWidget {
   final dynamic bundling;
@@ -349,11 +350,12 @@ class _PromoDetailScreenState extends ConsumerState<PromoDetailScreen> {
                             'bundling_id': idBundling,
                             'quantity': _qty,
                           }),
-                        );
+                        ).timeout(const Duration(seconds: 10));
 
-                        navigator.pop();
+                        if (mounted) navigator.pop();
 
                         if (response.statusCode == 200 || response.statusCode == 201) {
+                          ref.read(cartProvider.notifier).fetchCart();
                           messenger.showSnackBar(
                             const SnackBar(
                               content: Text('Promo bundling berhasil ditambahkan ke keranjang!'),
@@ -372,7 +374,7 @@ class _PromoDetailScreenState extends ConsumerState<PromoDetailScreen> {
                           );
                         }
                       } catch (e) {
-                        navigator.pop();
+                        if (mounted) navigator.pop();
                         messenger.showSnackBar(
                           const SnackBar(content: Text('Terjadi kesalahan jaringan.'), backgroundColor: WowinColors.promoRed),
                         );
