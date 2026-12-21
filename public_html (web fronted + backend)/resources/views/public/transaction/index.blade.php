@@ -56,7 +56,9 @@
 
     ['q' => '💳 Apakah saya bisa memilih pembayaran COD (Cash On Delivery)?', 'a' => 'Ya, kamu bisa memilih metode COD saat checkout. Pembayaran dilakukan langsung saat produk tiba di alamat yang kamu tentukan. Pastikan alamat pengiriman sudah benar untuk menghindari kesalahan pengiriman.'],
 
-    ['q' => '💳 Bagaimana cara melakukan pembayaran melalui transfer bank?', 'a' => 'Untuk pembayaran via transfer bank, setelah melakukan pemesanan, kamu akan diberikan nomor rekening tujuan untuk melakukan transfer. Setelah pembayaran selesai, konfirmasikan pembayaran melalui aplikasi atau website untuk memproses pesananmu.'],
+    ['q' => '💳 Bagaimana cara melakukan pembayaran melalui transfer bank?', 'a' => 'Untuk pembayaran via transfer bank, setelah melakukan pemesanan, Anda akan diberikan instruksi rekening resmi Bank BCA 3240831936 a.n. ASAGI RAIH GEMILANG CV. Setelah transfer selesai, unggah bukti pembayaran melalui aplikasi atau website agar pesanan segera diverifikasi dan diproses.'],
+
+    ['q' => '🏢 Kenapa rekening transfer atas nama CV Asagi Raih Gemilang?', 'a' => 'CV Asagi Raih Gemilang adalah Distributor Resmi yang mengelola penjualan, penerbitan nota/resi, dan penerimaan pembayaran transaksi untuk produk PT Wowin Purnomo Putera di ekosistem My Wowin. Seluruh pembayaran transfer bank resmi hanya ditujukan ke Bank BCA 3240831936 a.n. ASAGI RAIH GEMILANG CV.'],
             ];
         @endphp
 

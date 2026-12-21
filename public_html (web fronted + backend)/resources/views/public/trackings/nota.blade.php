@@ -22,28 +22,39 @@
         <!-- Logo dan Invoice -->
         <div class="p-4 md:p-6 text-sm">
     <div class="text-center mb-4">
-    @if($branchSetting && $branchSetting->logo)
-        {{-- Mengambil logo dari storage/logos/ --}}
-        <img src="{{ asset('storage/' . $branchSetting->logo) }}" alt="Logo Cabang" class="w-16 md:w-20 mx-auto">
-    @else
-        {{-- Logo Default jika belum ada --}}
-        <img src="{{ asset('images/wwn-cr.png') }}" alt="Logo Default" class="w-16 md:w-20 mx-auto">
-    @endif
+        <div class="flex items-center justify-center gap-3 mb-2">
+            @if($branchSetting && $branchSetting->logo)
+                {{-- Mengambil logo dari storage/logos/ --}}
+                <img src="{{ asset('storage/' . $branchSetting->logo) }}" alt="Logo My Wowin" class="h-12 md:h-14 w-auto object-contain">
+            @else
+                {{-- Logo Default jika belum ada --}}
+                <img src="{{ asset('images/wwn-cr.png') }}" alt="Logo My Wowin" class="h-12 md:h-14 w-auto object-contain">
+            @endif
+            <span class="h-9 w-px bg-gray-300 inline-block"></span>
+            <img src="{{ asset('images/logo_cv_asagi_raih_gemilang.png') }}" alt="CV Asagi Raih Gemilang" class="h-10 md:h-12 w-auto object-contain">
+        </div>
 
-
- <div class="mb-2 text-center">
-    {{-- Tampilkan Nama PT Cabang --}}
-    <h3 class="text-green-700 font-bold text-lg">
-        {{ $branchSetting->nama_pt ?? 'PT. WOWIN PURNOMO PUTERA' }}
-    </h3>
-    {{-- Tampilkan Alamat Cabang --}}
-    @if($branchSetting)
-        <p class="text-gray-500 text-[10px] md:text-xs">
-            {{ $branchSetting->alamat }} <br>
-            Telp: {{ $branchSetting->no_telp }}
-        </p>
-    @endif
-</div>
+        <div class="mb-2 text-center">
+            <h3 class="text-gray-900 font-bold text-base md:text-lg leading-tight">
+                CV ASAGI RAIH GEMILANG
+            </h3>
+            <p class="text-green-700 font-semibold text-[11px] md:text-xs">
+                Distributor Resmi Aplikasi My Wowin ({{ $branchSetting->nama_pt ?? 'PT Wowin Purnomo Putera' }})
+            </p>
+            @if($branchSetting)
+                <p class="text-gray-500 text-[10px] md:text-xs mt-1">
+                    {{ $branchSetting->alamat }} <br>
+                    Telp: {{ $branchSetting->no_telp }} <br>
+                    <span class="font-semibold text-gray-600">NPWP: 1000 0000 1207 1847</span>
+                </p>
+            @else
+                <p class="text-gray-500 text-[10px] md:text-xs mt-1">
+                    Jl. Raya No. KM 07, Duwet, Ngetal, Kec. Pogalan, Kab. Trenggalek, Jawa Timur 66371 <br>
+                    Telp: 0812-1630-1220 <br>
+                    <span class="font-semibold text-gray-600">NPWP: 1000 0000 1207 1847</span>
+                </p>
+            @endif
+        </div>
 
         <h3 class="text-green-700 font-semibold border-t pt-2">Nota Pesanan #{{ $order->invoice_number }}</h3>
         <p class="text-gray-500 text-xs">Tanggal: {{ $order->created_at->format('d F Y H:i:s') }}</p>
@@ -199,8 +210,9 @@
             <p class="text-center text-gray-500 text-xs mt-2">Tgl: {{ $order->created_at->format('d-m-Y H:i:s') }}</p>
 
             <!-- Footer -->
-            <div class="text-center text-xs text-gray-400 mt-6">
-                <p>E-receipt tersedia selama 90 hari sejak tanggal cetak.</p>
+            <div class="text-center text-xs text-gray-500 mt-6 pt-3 border-t border-gray-100 space-y-1">
+                <p class="text-[11px] font-medium text-gray-600">Transaksi &amp; distribusi resmi Aplikasi My Wowin dikelola oleh <strong>CV Asagi Raih Gemilang</strong>.</p>
+                <p class="text-[11px] text-gray-400">E-receipt tersedia selama 90 hari sejak tanggal cetak.</p>
             </div>
         </div>
     </div>

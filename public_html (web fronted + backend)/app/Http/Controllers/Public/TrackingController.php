@@ -44,16 +44,10 @@ class TrackingController extends Controller
         if (empty($bankAccounts)) {
             $bankAccounts = [
                 [
-                    'id' => 'bca-1',
+                    'id' => 'bca-asagi-1',
                     'bank_name' => 'Bank BCA',
-                    'account_number' => '0891234567',
-                    'account_holder' => 'PT WOWIN PURNOMO PUTERA',
-                ],
-                [
-                    'id' => 'bri-1',
-                    'bank_name' => 'Bank BRI',
-                    'account_number' => '0123-01-000456-53-0',
-                    'account_holder' => 'PT SANKE BERSINAR TERANG',
+                    'account_number' => '3240831936',
+                    'account_holder' => 'ASAGI RAIH GEMILANG CV',
                 ],
             ];
         }

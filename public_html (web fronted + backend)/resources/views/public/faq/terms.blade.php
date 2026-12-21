@@ -68,7 +68,7 @@
                 </div>
                 <div>
                     <dt class="uppercase tracking-[0.12em] text-green-200">Pembaruan Terakhir</dt>
-                    <dd class="mt-1 font-semibold text-white"><time datetime="2026-12-03">3 Desember 2026</time></dd>
+                    <dd class="mt-1 font-semibold text-white"><time datetime="2026-12-21">21 Desember 2026</time></dd>
                 </div>
             </dl>
         </div>
@@ -110,6 +110,10 @@
                         <div class="grid grid-cols-1 sm:grid-cols-3 p-3.5 gap-2">
                             <dt class="font-semibold text-gray-900">Nama Perusahaan</dt>
                             <dd class="sm:col-span-2 text-gray-700">PT Wowin Purnomo Putera (WOWIN FOOD)</dd>
+                        </div>
+                        <div class="grid grid-cols-1 sm:grid-cols-3 p-3.5 gap-2">
+                            <dt class="font-semibold text-gray-900">Distributor Resmi &amp; Pengelola Transaksi</dt>
+                            <dd class="sm:col-span-2 text-gray-700">CV Asagi Raih Gemilang (Distributor Resmi Penjualan, Penerbitan Nota/Resi &amp; Penerima Pembayaran Ekosistem My Wowin)<br><span class="text-xs text-gray-600">NPWP: 1000 0000 1207 1847 &bull; Alamat Terdaftar: Dusun Duwet RT. 003 RW. 001, Ngetal, Pogalan, Kab. Trenggalek, Jawa Timur</span></dd>
                         </div>
                         <div class="grid grid-cols-1 sm:grid-cols-3 p-3.5 gap-2">
                             <dt class="font-semibold text-gray-900">Alamat Kantor &amp; Pabrik</dt>
@@ -163,7 +167,8 @@
                     </h2>
                     <ul class="list-disc pl-5 space-y-2.5 text-sm text-gray-700 leading-relaxed">
                         <li>Harga produk (satuan pcs, karton, jerigen, maupun paket promo bundling) ditampilkan dalam mata uang Rupiah (IDR) dan dapat berubah sewaktu-waktu sesuai kebijakan pabrik tanpa memengaruhi pesanan yang telah dibayar dan dikonfirmasi.</li>
-                        <li>Metode pembayaran yang tersedia mengikuti pengaturan aktif pada aplikasi (seperti Transfer Bank resmi PT Wowin Purnomo Putera, Bayar di Tempat / COD, atau konfirmasi WhatsApp sesuai cakupan layanan).</li>
+                        <li>Metode pembayaran yang tersedia mengikuti pengaturan aktif pada aplikasi (seperti Transfer Bank resmi, Bayar di Tempat / COD, atau konfirmasi WhatsApp sesuai cakupan layanan).</li>
+                        <li>Pembayaran transfer bank atas transaksi di aplikasi dan situs web My Wowin diterima secara resmi oleh <strong>CV Asagi Raih Gemilang</strong> selaku Distributor Resmi produk PT Wowin Purnomo Putera melalui <strong>Bank BCA No. Rekening 3240831936 a.n. ASAGI RAIH GEMILANG CV</strong>.</li>
                         <li>Untuk pesanan dengan metode <strong>Transfer Bank</strong>, pengguna wajib mengunggah bukti transfer yang sah dalam batas waktu 24 jam sejak pesanan dibuat. Pesanan transfer yang belum mengunggah bukti pembayaran melewati batas waktu 24 jam dapat dibatalkan secara otomatis oleh sistem.</li>
                         <li>Pesanan yang telah mengunggah bukti pembayaran akan berstatus menunggu verifikasi dan tidak dibatalkan otomatis oleh sistem; proses verifikasi pelunasan sepenuhnya dilakukan oleh Admin PT Wowin Purnomo Putera. Apabila bukti pembayaran tidak valid atau ditolak, pengguna dapat mengunggah ulang bukti pembayaran yang benar.</li>
                     </ul>
@@ -252,7 +257,7 @@
                     </p>
                     <ul class="list-disc pl-5 space-y-2 text-sm text-gray-700 leading-relaxed">
                         <li><strong>Eligibility &amp; Accounts:</strong> Users must be at least 18 years old (or have legal guardian consent), verify their account via email OTP, and keep login credentials confidential.</li>
-                        <li><strong>Orders &amp; Payments:</strong> All product orders (retail and wholesale) are priced in Indonesian Rupiah (IDR). Bank transfer orders without uploaded payment proof within 24 hours may be automatically canceled; once payment proof is uploaded, orders remain pending admin verification.</li>
+                        <li><strong>Orders &amp; Payments:</strong> All product orders (retail and wholesale) are priced in Indonesian Rupiah (IDR). Sales distribution, invoice/receipt issuance, and bank transfer payments on My Wowin are managed by authorized distributor <strong>CV Asagi Raih Gemilang</strong> (Bank BCA 3240831936). Bank transfer orders without uploaded payment proof within 24 hours may be automatically canceled; once payment proof is uploaded, orders remain pending admin verification.</li>
                         <li><strong>Shipping &amp; Claims:</strong> Orders are fulfilled via PT Wowin Purnomo Putera's official fleet or partnered carriers (such as J&amp;T Express). Damaged or incorrect deliveries must be reported within 24 hours of receipt with unboxing evidence.</li>
                         <li><strong>Privacy &amp; Account Deletion:</strong> Personal data handling is detailed in our <a href="{{ route('privacy.policy') }}" class="text-[#0e6a24] font-semibold underline">Privacy Policy</a>, and users may request account deletion at any time via <a href="{{ route('account.delete.request') }}" class="text-[#0e6a24] font-semibold underline">https://mywowin.com/delete-account</a>.</li>
                         <li><strong>Governing Law &amp; Contact:</strong> These terms are governed by the laws of the Republic of Indonesia. For inquiries or support, contact <a href="mailto:cs@mywowin.com" class="text-[#0e6a24] font-semibold underline">cs@mywowin.com</a>.</li>

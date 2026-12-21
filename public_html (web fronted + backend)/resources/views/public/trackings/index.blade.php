@@ -91,7 +91,14 @@
                     <div class="mt-3.5 p-3.5 bg-blue-50/90 border border-blue-200 rounded-2xl text-left">
                         <div class="flex items-center gap-2 text-blue-900 font-bold text-xs mb-2">
                             <i class="ri-bank-card-line text-blue-700 text-base"></i>
-                            <span>Rekening Resmi Wowin (BCA / BRI):</span>
+                            <span>Rekening Resmi Transfer Bank (BCA):</span>
+                        </div>
+
+                        <div class="mb-2.5 p-2.5 bg-white/80 border border-blue-100 rounded-xl flex items-center gap-2.5">
+                            <img src="{{ asset('images/logo_cv_asagi_raih_gemilang.png') }}" alt="CV Asagi Raih Gemilang" class="h-6 w-auto object-contain flex-shrink-0">
+                            <p class="text-[10px] text-gray-700 leading-snug">
+                                Pembayaran transaksi di aplikasi &amp; website My Wowin diterima secara resmi oleh <strong>CV Asagi Raih Gemilang</strong> selaku Distributor Resmi produk PT Wowin Purnomo Putera.
+                            </p>
                         </div>
 
                         <div class="space-y-2">
@@ -100,7 +107,7 @@
                                     <div>
                                         <span class="text-[11px] font-bold text-blue-800 block">{{ $bank['bank_name'] ?? 'Bank BCA' }}</span>
                                         <span class="text-xs font-black text-gray-900 tracking-wider font-mono select-all">{{ $bank['account_number'] ?? '-' }}</span>
-                                        <span class="text-[10px] text-gray-500 block">{{ $bank['account_holder'] ?? 'PT WOWIN PURNOMO PUTERA' }}</span>
+                                        <span class="text-[10px] text-gray-500 block">{{ $bank['account_holder'] ?? 'ASAGI RAIH GEMILANG CV' }}</span>
                                     </div>
                                     <button type="button" onclick="copyToClipboard('{{ $bank['account_number'] ?? '' }}', 'Nomor rekening')" class="px-2.5 py-1 bg-blue-50 hover:bg-blue-100 text-blue-700 rounded-lg text-xs font-bold transition flex items-center gap-1 cursor-pointer">
                                         <i class="ri-file-copy-line text-xs"></i> Salin
@@ -723,14 +730,20 @@
                                     <!-- Rekening Panduan Singkat -->
                                     <div class="p-3 bg-blue-50/80 border border-blue-200 rounded-2xl text-[11px] text-blue-900 space-y-1.5">
                                         <div class="font-bold text-blue-800 flex items-center gap-1.5">
-                                            <i class="ri-bank-card-line text-blue-600"></i> Rekening Tujuan Transfer Resmi:
+                                            <i class="ri-bank-card-line text-blue-600"></i> Rekening Resmi Transfer Bank (BCA):
+                                        </div>
+                                        <div class="p-2 bg-white/80 border border-blue-100 rounded-xl flex items-center gap-2">
+                                            <img src="{{ asset('images/logo_cv_asagi_raih_gemilang.png') }}" alt="CV Asagi Raih Gemilang" class="h-6 w-auto object-contain flex-shrink-0">
+                                            <p class="text-[10px] text-gray-700 leading-snug">
+                                                Pembayaran transaksi di aplikasi &amp; website My Wowin diterima secara resmi oleh <strong>CV Asagi Raih Gemilang</strong> selaku Distributor Resmi produk PT Wowin Purnomo Putera.
+                                            </p>
                                         </div>
                                         <div class="space-y-1">
                                             @foreach($bankAccounts as $b)
                                                 <div class="flex items-center justify-between bg-white px-2 py-1 rounded border border-blue-100">
                                                     <div>
                                                         <b>{{ $b['bank_name'] ?? 'Bank' }}:</b> <span class="font-mono">{{ $b['account_number'] ?? '-' }}</span>
-                                                        <span class="text-[9px] text-gray-400 block">{{ $b['account_holder'] ?? '' }}</span>
+                                                        <span class="text-[9px] text-gray-400 block">{{ $b['account_holder'] ?? 'ASAGI RAIH GEMILANG CV' }}</span>
                                                     </div>
                                                     <button type="button" onclick="copyToClipboard('{{ $b['account_number'] ?? '' }}', 'No. Rekening')" class="text-blue-600 hover:text-blue-800 text-[10px] font-bold p-1">
                                                         Salin
@@ -1122,4 +1135,32 @@ document.addEventListener('DOMContentLoaded', function() {
     });
 });
 </script>
+@if(session('new_order_id') && isset($newOrder) && $newOrder)
+@php
+    $purchaseItemsPayload = ($newOrder->orderItems ?? collect())->map(function ($oi) {
+        $itemId = $oi->bundling_id
+            ? 'WOWIN-BUNDLE-' . $oi->bundling_id
+            : ('WOWIN-PROD-' . ($oi->product_id ?? '0'));
+        return [
+            'item_id' => $itemId,
+            'item_name' => (string) ($oi->product_name ?? 'Produk Wowin'),
+            'price' => (int) round((float) ($oi->price ?? 0)),
+            'quantity' => (int) ($oi->quantity ?? 1),
+        ];
+    })->values()->all();
+@endphp
+<script>
+document.addEventListener('DOMContentLoaded', function () {
+    if (typeof window.wowinTrackPurchase === 'function') {
+        window.wowinTrackPurchase({
+            transaction_id: @json($newOrder->invoice_number),
+            value: {{ (int) round((float) ($newOrder->total ?? 0)) }},
+            shipping: {{ (int) round((float) ($newOrder->shipping_cost ?? 0)) }},
+            payment_method: @json($newOrder->payment_method ?? ''),
+            items: @json($purchaseItemsPayload)
+        });
+    }
+});
+</script>
+@endif
 @endsection

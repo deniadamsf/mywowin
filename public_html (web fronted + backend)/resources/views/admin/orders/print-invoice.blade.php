@@ -52,6 +52,22 @@
         
         .logo-container {
             margin-bottom: 15px;
+            display: flex;
+            align-items: center;
+            gap: 14px;
+        }
+        
+        .logo-divider {
+            width: 1px;
+            height: 48px;
+            background-color: #d1d5db;
+            display: inline-block;
+        }
+        
+        .logo-asagi {
+            max-height: 55px;
+            width: auto;
+            object-fit: contain;
         }
         
         .company-info {
@@ -287,29 +303,31 @@
 </head>
 <body>
     <div class="invoice-container">
-       <!-- Header dengan Logo dan Nama Toko -->
+        <!-- Header dengan Logo dan Nama Toko -->
         <div class="invoice-header">
             <div class="logo-container">
-        @if($branchSetting && $branchSetting->logo)
-            <img src="{{ asset('storage/' . $branchSetting->logo) }}" alt="Logo Toko" class="logo">
-        @else
-            <img src="{{ asset('images/wwn-cr.png') }}" alt="Logo Default" class="logo">
-        @endif
-    </div>
-    <div class="company-info">
-        <h1 class="company-name">{{ $branchSetting->nama_pt ?? 'PT. WOWIN PURNOMO PUTERA' }}</h1>
-        <div class="company-tagline">Sahabat Hidangan Anda</div>
-        <div class="company-details">
-            @if($branchSetting)
-                <p>{{ $branchSetting->alamat }}</p>
-                <p>Telepon: {{ $branchSetting->no_telp }} </p>
-            @else
-                <p>Jl. Raya No.Km 07, Duwet, Ngetal, Kec. Pogalan, Kabupaten Trenggalek, Jawa Timur 66371</p>
-                <p>Telepon: 0812 - 1630 - 1220 | Email: wowinfood@gmail.com</p>
-            @endif
-        </div>
-    </div>
-</div>
+                @if($branchSetting && $branchSetting->logo)
+                    <img src="{{ asset('storage/' . $branchSetting->logo) }}" alt="Logo My Wowin" class="logo">
+                @else
+                    <img src="{{ asset('images/wwn-cr.png') }}" alt="Logo My Wowin" class="logo">
+                @endif
+                <span class="logo-divider"></span>
+                <img src="{{ asset('images/logo_cv_asagi_raih_gemilang.png') }}" alt="CV Asagi Raih Gemilang" class="logo-asagi">
+            </div>
+            <div class="company-info">
+                <h1 class="company-name">CV ASAGI RAIH GEMILANG</h1>
+                <div class="company-tagline">Distributor Resmi Aplikasi My Wowin &bull; Produk {{ $branchSetting->nama_pt ?? 'PT Wowin Purnomo Putera' }}</div>
+                <div class="company-details">
+                    @if($branchSetting)
+                        <p>{{ $branchSetting->alamat }}</p>
+                        <p>Telepon: {{ $branchSetting->no_telp }}</p>
+                    @else
+                        <p>Jl. Raya No.Km 07, Duwet, Ngetal, Kec. Pogalan, Kabupaten Trenggalek, Jawa Timur 66371</p>
+                        <p>Telepon: 0812 - 1630 - 1220 | Email: wowinfood@gmail.com</p>
+                    @endif
+                    <p><strong>NPWP:</strong> 1000 0000 1207 1847</p>
+                </div>
+            </div>
         </div>
 
         <!-- Konten Invoice -->
@@ -339,6 +357,9 @@
                 <p>{{ $order->created_at->format('d F Y') }}</p>
                 <h3>Metode Pembayaran</h3>
                 <p>{{ $order->payment_method }}</p>
+                @if(strtolower($order->payment_method ?? '') === 'transfer')
+                    <p style="font-size: 12px; color: #0d5720; margin-top: 2px;">Bank BCA 3240831936 a.n. ASAGI RAIH GEMILANG CV</p>
+                @endif
             </div>
             <div class="invoice-details-right">
                 <h3>Ditagihkan kepada</h3>
@@ -430,7 +451,8 @@
         </div>
 
         <div class="thanks-message">
-            Terima kasih atas kepercayaan Anda kepada {{ $branchSetting->nama_pt ?? 'PT. Wowin Purnomo Putera' }}
+            Terima kasih atas kepercayaan Anda berbelanja di Aplikasi My Wowin melalui CV Asagi Raih Gemilang<br>
+            <span style="font-size: 12px; color: #555;">(Distributor Resmi Produk {{ $branchSetting->nama_pt ?? 'PT Wowin Purnomo Putera' }})</span>
         </div>
 
         <!-- Tombol Cetak dan Tutup -->
@@ -445,7 +467,7 @@
 
         <div class="footer">
             <p>Dicetak pada: {{ now()->format('d F Y H:i:s') }}</p>
-            <p>{{ $branchSetting->nama_pt ?? 'PT. Wowin Purnomo Putera' }} &copy; {{ date('Y') }} | Hak Cipta Dilindungi</p>
+            <p>CV Asagi Raih Gemilang &bull; Distributor Resmi Aplikasi My Wowin ({{ $branchSetting->nama_pt ?? 'PT Wowin Purnomo Putera' }}) &copy; {{ date('Y') }}</p>
         </div>
     </div>
 

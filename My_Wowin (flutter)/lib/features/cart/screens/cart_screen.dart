@@ -38,22 +38,15 @@ class _CartScreenState extends ConsumerState<CartScreen> {
   List<PaymentMethodModel> _paymentMethods = [
     PaymentMethodModel(
       code: 'transfer',
-      name: 'Transfer Bank (BCA / BRI)',
-      description: 'Instruksi rekening resmi muncul setelah konfirmasi',
+      name: 'Transfer Bank (BCA)',
+      description: 'Transfer resmi ke BCA a.n. CV Asagi Raih Gemilang',
       isActive: true,
       bankAccounts: [
         BankAccountModel(
-          id: '1',
+          id: 'bca-asagi-1',
           bankName: 'Bank BCA',
-          accountNumber: '0891234567',
-          accountHolder: 'PT WOWIN PURNOMO PUTERA',
-          isActive: true,
-        ),
-        BankAccountModel(
-          id: '2',
-          bankName: 'Bank BRI',
-          accountNumber: '0123-01-000456-53-0',
-          accountHolder: 'PT SANKE BERSINAR TERANG',
+          accountNumber: '3240831936',
+          accountHolder: 'ASAGI RAIH GEMILANG CV',
           isActive: true,
         ),
       ],
@@ -1439,6 +1432,28 @@ class _CartScreenState extends ConsumerState<CartScreen> {
                                 ],
                               ),
                               const SizedBox(height: 10),
+                              Container(
+                                width: double.infinity,
+                                padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 8),
+                                decoration: BoxDecoration(
+                                  color: Colors.white.withValues(alpha: 0.85),
+                                  borderRadius: BorderRadius.circular(10),
+                                  border: Border.all(color: const Color(0xFFBBDEFB)),
+                                ),
+                                child: Row(
+                                  children: [
+                                    Image.asset('assets/logo_cv_asagi.png', height: 22, fit: BoxFit.contain),
+                                    const SizedBox(width: 8),
+                                    const Expanded(
+                                      child: Text(
+                                        'Pembayaran transaksi My Wowin diterima secara resmi oleh CV Asagi Raih Gemilang selaku Distributor Resmi produk PT Wowin Purnomo Putera.',
+                                        style: TextStyle(fontSize: 10, color: Color(0xFF334155), height: 1.3),
+                                      ),
+                                    ),
+                                  ],
+                                ),
+                              ),
+                              const SizedBox(height: 10),
                               if (activeBanks.isNotEmpty) ...[
                                 for (int i = 0; i < activeBanks.length; i++) ...[
                                   _buildBankItem(
@@ -1451,9 +1466,7 @@ class _CartScreenState extends ConsumerState<CartScreen> {
                                     const Divider(height: 16, color: Color(0xFFBBDEFB)),
                                 ],
                               ] else ...[
-                                _buildBankItem(context, 'Bank BCA', '0891234567', 'PT WOWIN PURNOMO PUTERA'),
-                                const Divider(height: 16, color: Color(0xFFBBDEFB)),
-                                _buildBankItem(context, 'Bank BRI', '0123-01-000456-53-0', 'PT SANKE BERSINAR TERANG'),
+                                _buildBankItem(context, 'Bank BCA', '3240831936', 'ASAGI RAIH GEMILANG CV'),
                               ],
                               const SizedBox(height: 8),
                               Text(

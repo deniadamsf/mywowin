@@ -341,7 +341,7 @@ class _ProfileScreenState extends ConsumerState<ProfileScreen> {
                     ),
                     _buildLegalSection(
                       '4. Perlindungan & Keamanan Data',
-                      'Kami berkomitmen menjaga kerahasiaan data Anda dengan standar keamanan digital. Seluruh transmisi data dienkripsi dengan protokol HTTPS/TLS. Kami tidak akan pernah menjual, menyewakan, atau mendistribusikan data pribadi Anda kepada pihak ketiga untuk kepentingan pemasaran pihak lain.',
+                      'Kami berkomitmen menjaga kerahasiaan data Anda dengan standar keamanan digital. Seluruh transmisi data dienkripsi dengan protokol HTTPS/TLS. Kami tidak akan pernah menjual, menyewakan, atau mendistribusikan data pribadi Anda kepada pihak ketiga untuk kepentingan pemasaran pihak lain. Data transaksi dan pengiriman hanya dibagikan secara terbatas kepada distributor resmi CV Asagi Raih Gemilang dan ekspedisi mitra untuk keperluan verifikasi pembayaran serta pengiriman pesanan.',
                     ),
                     _buildLegalSection(
                       '5. Hak Pengguna',
@@ -420,19 +420,23 @@ class _ProfileScreenState extends ConsumerState<ProfileScreen> {
                       'Aplikasi My Wowin, termasuk nama merek dagang, logo grafis, katalog produk, visualisasi materi promosi, dan sistem aplikasi adalah hak kekayaan intelektual resmi dari PT Wowin Purnomo Putera. Penggunaan, penggandaan, atau modifikasi tanpa izin tertulis dilarang keras.',
                     ),
                     _buildLegalSection(
-                      '2. Akurasi Informasi & Harga Produk',
+                      '2. Distributor Resmi & Pembayaran Transaksi',
+                      'Operasional distribusi penjualan, penerbitan nota/resi, dan penerimaan pembayaran transaksi pada ekosistem My Wowin dikelola secara resmi oleh CV Asagi Raih Gemilang (NPWP: 1000 0000 1207 1847) selaku Distributor Resmi produk PT Wowin Purnomo Putera. Pembayaran melalui transfer bank hanya ditujukan ke rekening resmi Bank BCA 3240831936 a.n. ASAGI RAIH GEMILANG CV.',
+                    ),
+                    _buildLegalSection(
+                      '3. Akurasi Informasi & Harga Produk',
                       'Kami berupaya semaksimal mungkin memastikan data katalog, deskripsi produk, foto, dan harga (pcs maupun karton) ditampilkan secara akurat. Namun, harga grosir, skema promo bundling, dan ketersediaan stok dapat mengalami perubahan sewaktu-waktu sesuai ketentuan pabrik/distributor.',
                     ),
                     _buildLegalSection(
-                      '3. Pengiriman & Pemeriksaan Barang',
+                      '4. Pengiriman & Pemeriksaan Barang',
                       'Pengiriman produk dilakukan oleh armada distribusi resmi Wowin atau jasa ekspedisi terpercaya. Mitra diwajibkan memeriksa kelengkapan dan kondisi fisik barang saat diterima. Klaim kerusakan atau ketidaksesuaian wajib dilaporkan maksimal 1x24 jam sejak barang diterima.',
                     ),
                     _buildLegalSection(
-                      '4. Keamanan Akun & Kata Sandi',
+                      '5. Keamanan Akun & Kata Sandi',
                       'Pengguna bertanggung jawab penuh untuk menjaga kerahasiaan kata sandi (password) dan aktivitas transaksi yang terjadi pada akun miliknya. PT Wowin Purnomo Putera tidak bertanggung jawab atas kerugian yang ditimbulkan akibat kelalaian pemindahtanganan kredensial akun kepada pihak lain.',
                     ),
                     _buildLegalSection(
-                      '5. Hak Perubahan Ketentuan',
+                      '6. Hak Perubahan Ketentuan',
                       'PT Wowin Purnomo Putera berhak melakukan penyesuaian, perbaikan fitur, maupun perubahan syarat & ketentuan ini sewaktu-waktu untuk meningkatkan efektivitas layanan dan kepatuhan hukum.',
                     ),
                     const SizedBox(height: 20),

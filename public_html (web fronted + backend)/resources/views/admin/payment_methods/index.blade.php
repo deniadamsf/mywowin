@@ -98,7 +98,7 @@
                     </div>
                     <div>
                         <h2 class="text-lg font-bold text-gray-800">Transfer Bank</h2>
-                        <p class="text-xs text-gray-500">Instruksi rekening BCA, BRI, dll</p>
+                        <p class="text-xs text-gray-500">Instruksi rekening resmi Transfer Bank (BCA a.n. CV Asagi Raih Gemilang)</p>
                     </div>
                 </div>
                 
@@ -382,12 +382,12 @@
 
             <div>
                 <label class="block text-xs font-bold text-gray-700 mb-1">Nomor Rekening</label>
-                <input type="text" name="account_number" class="w-full border border-gray-300 rounded-xl px-3.5 py-2.5 text-sm font-mono focus:ring-2 focus:ring-[#16782d] focus:border-[#16782d]" placeholder="Contoh: 0891234567 atau 0123-01-000456-53-0" required>
+                <input type="text" name="account_number" class="w-full border border-gray-300 rounded-xl px-3.5 py-2.5 text-sm font-mono focus:ring-2 focus:ring-[#16782d] focus:border-[#16782d]" placeholder="Contoh: 3240831936" required>
             </div>
 
             <div>
                 <label class="block text-xs font-bold text-gray-700 mb-1">Atas Nama Pemilik Rekening</label>
-                <input type="text" name="account_holder" class="w-full border border-gray-300 rounded-xl px-3.5 py-2.5 text-sm focus:ring-2 focus:ring-[#16782d] focus:border-[#16782d]" placeholder="Contoh: PT WOWIN PURNOMO PUTERA" required>
+                <input type="text" name="account_holder" class="w-full border border-gray-300 rounded-xl px-3.5 py-2.5 text-sm focus:ring-2 focus:ring-[#16782d] focus:border-[#16782d]" placeholder="Contoh: ASAGI RAIH GEMILANG CV" required>
             </div>
 
             <div class="flex items-center justify-end gap-2.5 pt-3">

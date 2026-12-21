@@ -604,24 +604,20 @@
             <div class="grid grid-cols-1 md:grid-cols-2 gap-6 items-center">
                 <div>
                     <span class="text-xs font-extrabold text-amber-400 uppercase tracking-widest block mb-1">Rekening Resmi Pembayaran Awal</span>
-                    <h3 class="text-xl font-extrabold">Rekening Bank PT Wowin Purnomo Putera</h3>
+                    <h3 class="text-xl font-extrabold">Rekening Bank CV Asagi Raih Gemilang</h3>
                     <p class="text-xs text-gray-400 mt-2 leading-relaxed">
-                        Jika checkout memerlukan transaksi pembayaran awal sebelum di-reimburse, pastikan transfer hanya ditujukan ke rekening resmi perusahaan:
+                        Pembayaran transaksi di aplikasi &amp; website My Wowin diterima secara resmi oleh <strong>CV Asagi Raih Gemilang</strong> selaku Distributor Resmi produk PT Wowin Purnomo Putera. Pastikan transfer hanya ditujukan ke rekening resmi berikut:
                     </p>
                     <div class="mt-4 space-y-2 text-xs">
-                        <div class="bg-gray-800/80 p-3 rounded-xl border border-gray-700 flex justify-between items-center">
-                            <div>
-                                <span class="font-bold text-gray-200 block text-sm">BANK BCA: 0891234567</span>
-                                <span class="text-[11px] text-gray-400">a.n PT WOWIN PURNOMO PUTERA</span>
+                        <div class="bg-gray-800/80 p-3 rounded-xl border border-gray-700 flex justify-between items-center gap-3">
+                            <div class="flex items-center gap-3">
+                                <img src="{{ asset('images/logo_cv_asagi_raih_gemilang.png') }}" alt="CV Asagi Raih Gemilang" class="h-7 w-auto bg-white rounded px-1.5 py-0.5 object-contain flex-shrink-0">
+                                <div>
+                                    <span class="font-bold text-gray-200 block text-sm">BANK BCA: 3240831936</span>
+                                    <span class="text-[11px] text-gray-400">a.n. ASAGI RAIH GEMILANG CV</span>
+                                </div>
                             </div>
-                            <span class="text-[10px] bg-emerald-900/80 text-emerald-300 px-2.5 py-1 rounded font-bold">Rekening Sah</span>
-                        </div>
-                        <div class="bg-gray-800/80 p-3 rounded-xl border border-gray-700 flex justify-between items-center">
-                            <div>
-                                <span class="font-bold text-gray-200 block text-sm">BANK BRI: 0123-01-000456-53-0</span>
-                                <span class="text-[11px] text-gray-400">a.n PT SANKE BERSINAR TERANG</span>
-                            </div>
-                            <span class="text-[10px] bg-emerald-900/80 text-emerald-300 px-2.5 py-1 rounded font-bold">Rekening Sah</span>
+                            <span class="text-[10px] bg-emerald-900/80 text-emerald-300 px-2.5 py-1 rounded font-bold flex-shrink-0">Rekening Sah</span>
                         </div>
                     </div>
                 </div>

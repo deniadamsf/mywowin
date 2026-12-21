@@ -692,7 +692,29 @@ class _OrderDetailScreenState extends State<OrderDetailScreen> {
                       child: Column(
                         crossAxisAlignment: CrossAxisAlignment.start,
                         children: [
-                          const Text('Rekening Tujuan Wowin:', style: TextStyle(fontSize: 11, fontWeight: FontWeight.bold, color: Color(0xFF0D47A1))),
+                          const Text('Rekening Tujuan Transfer Resmi:', style: TextStyle(fontSize: 11, fontWeight: FontWeight.bold, color: Color(0xFF0D47A1))),
+                          const SizedBox(height: 8),
+                          Container(
+                            width: double.infinity,
+                            padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 7),
+                            decoration: BoxDecoration(
+                              color: Colors.white.withValues(alpha: 0.85),
+                              borderRadius: BorderRadius.circular(8),
+                              border: Border.all(color: const Color(0xFFBBDEFB)),
+                            ),
+                            child: Row(
+                              children: [
+                                Image.asset('assets/logo_cv_asagi.png', height: 20, fit: BoxFit.contain),
+                                const SizedBox(width: 8),
+                                const Expanded(
+                                  child: Text(
+                                    'Pembayaran resmi diterima oleh CV Asagi Raih Gemilang selaku Distributor Resmi Aplikasi My Wowin (PT Wowin Purnomo Putera).',
+                                    style: TextStyle(fontSize: 9.8, color: Color(0xFF334155), height: 1.3),
+                                  ),
+                                ),
+                              ],
+                            ),
+                          ),
                           const SizedBox(height: 8),
                           FutureBuilder<List<dynamic>?>(
                             future: CacheService.getPaymentMethods(),
@@ -709,8 +731,7 @@ class _OrderDetailScreenState extends State<OrderDetailScreen> {
                               }
                               if (banks.isEmpty) {
                                 banks = [
-                                  BankAccountModel(id: '1', bankName: 'Bank BCA', accountNumber: '0891234567', accountHolder: 'PT WOWIN PURNOMO PUTERA'),
-                                  BankAccountModel(id: '2', bankName: 'Bank BRI', accountNumber: '0123-01-000456-53-0', accountHolder: 'PT SANKE BERSINAR TERANG'),
+                                  BankAccountModel(id: 'bca-asagi-1', bankName: 'Bank BCA', accountNumber: '3240831936', accountHolder: 'ASAGI RAIH GEMILANG CV'),
                                 ];
                               }
 
@@ -1305,7 +1326,7 @@ class _OrderDetailScreenState extends State<OrderDetailScreen> {
                 mainAxisSize: MainAxisSize.min,
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  const Text('PT. WOWIN PURNOMO PUTERA', style: TextStyle(fontSize: 10, color: Colors.grey, fontWeight: FontWeight.bold, letterSpacing: 0.5)),
+                  const Text('CV ASAGI RAIH GEMILANG • MY WOWIN', style: TextStyle(fontSize: 9.5, color: Colors.grey, fontWeight: FontWeight.bold, letterSpacing: 0.4)),
                   const SizedBox(height: 6),
                   const Text('TOTAL WAJIB BAYAR', style: TextStyle(fontSize: 10, color: Colors.grey)),
                   Text(

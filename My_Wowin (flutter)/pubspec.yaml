@@ -77,6 +77,7 @@ flutter:
     - assets/logo_full.png
     - assets/app_icon.png
     - assets/notif_icon.png
+    - assets/logo_cv_asagi.png
 
 # =============================================================
 # PENGATURAN LOGO APLIKASI (HOME SCREEN HP)

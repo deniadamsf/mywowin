@@ -128,18 +128,39 @@
             align-items: center;
             justify-content: center;
         }
-        .watermark-logo {
-            height: 22px;
-            width: auto;
-            max-width: 75px;
-            display: block;
+        .cobrand-logos {
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            gap: 8px;
             margin-bottom: 2px;
+        }
+        .watermark-logo {
+            height: 19px;
+            width: auto;
+            max-width: 72px;
+            display: block;
+            object-fit: contain;
+            opacity: 0.95;
+        }
+        .cobrand-divider {
+            width: 1px;
+            height: 16px;
+            background: #000;
+            display: inline-block;
+        }
+        .watermark-logo-asagi {
+            height: 19px;
+            width: auto;
+            max-width: 90px;
+            display: block;
+            object-fit: contain;
             opacity: 0.95;
         }
         .watermark-tagline {
-            font-size: 7px;
+            font-size: 6.8px;
             font-weight: 800;
-            letter-spacing: 0.5px;
+            letter-spacing: 0.4px;
             color: #334155;
             text-transform: uppercase;
         }
@@ -149,6 +170,9 @@
             }
             .mywowin-logo-header, .watermark-logo {
                 filter: grayscale(100%) contrast(200%) !important;
+            }
+            .watermark-logo-asagi {
+                filter: grayscale(100%) contrast(220%) !important;
             }
             .watermark-tagline {
                 color: #000000 !important;
@@ -232,8 +256,14 @@
         /* Addresses */
         .address-box {
             border-bottom: 1.5px solid #000;
-            padding: 5px 0;
+            padding: 4px 0;
             line-height: 1.25;
+        }
+        .shipper-sub {
+            font-size: 8.5px;
+            font-weight: 700;
+            margin-bottom: 1px;
+            color: #111;
         }
         .address-title {
             font-size: 9px;
@@ -399,8 +429,9 @@
 
         <!-- ALAMAT PENGIRIM -->
         <div class="address-box">
-            <div class="address-title">PENGIRIM:</div>
-            <div class="address-name">{{ config('jnt.shipper.name', 'PT WOWIN PURNOMO PUTERA') }}</div>
+            <div class="address-title">PENGIRIM (DISTRIBUTOR RESMI MY WOWIN):</div>
+            <div class="address-name">CV ASAGI RAIH GEMILANG</div>
+            <div class="shipper-sub">Distributor Resmi PT Wowin Purnomo Putera &bull; NPWP: 1000 0000 1207 1847</div>
             <div class="address-phone">Telp: {{ config('jnt.shipper.phone', '081216301220') }}</div>
             <div class="address-detail">{{ config('jnt.shipper.address', 'Jl. Raya No. KM 07, Duwet, Ngetal, Kec. Pogalan, Kab. Trenggalek, Jawa Timur 66371') }}</div>
         </div>
@@ -428,13 +459,17 @@
 
         <!-- BRAND WATERMARK SECTION -->
         <div class="brand-watermark-section">
-            <img src="{{ asset('images/mywowin_logo_horizontal.png') }}" alt="My Wowin" class="watermark-logo">
-            <div class="watermark-tagline">DISTRIBUSI RESMI PT WOWIN PURNOMO PUTERA</div>
+            <div class="cobrand-logos">
+                <img src="{{ asset('images/mywowin_logo_horizontal.png') }}" alt="My Wowin" class="watermark-logo">
+                <span class="cobrand-divider"></span>
+                <img src="{{ asset('images/logo_cv_asagi_raih_gemilang.png') }}" alt="CV Asagi Raih Gemilang" class="watermark-logo-asagi">
+            </div>
+            <div class="watermark-tagline">CV ASAGI RAIH GEMILANG &bull; DISTRIBUTOR RESMI APLIKASI MY WOWIN</div>
         </div>
 
         <!-- FOOTER RESMI -->
         <div class="label-footer">
-            PT WOWIN PURNOMO PUTERA &bull; Dokumen Resmi Ekosistem My Wowin &bull; Dicetak: {{ now()->format('d/m/Y H:i') }}
+            Produk Resmi PT Wowin Purnomo Putera &bull; Distribusi: CV Asagi Raih Gemilang &bull; Dicetak: {{ now()->format('d/m/Y H:i') }}
         </div>
     </div>
 

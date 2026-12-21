@@ -31,16 +31,22 @@
     </div>
 
     <div class="logo-invoice">
-        @if($branchSetting && $branchSetting->logo)
-            <img src="{{ public_path('storage/' . $branchSetting->logo) }}" alt="Logo Cabang">
-        @else
-            <img src="{{ public_path('images/wwn-cr.png') }}" alt="Logo Default">
-        @endif
+        <div style="margin-bottom: 10px;">
+            @if($branchSetting && $branchSetting->logo)
+                <img src="{{ public_path('storage/' . $branchSetting->logo) }}" alt="Logo My Wowin" style="width: 65px; vertical-align: middle; margin-bottom: 0;">
+            @else
+                <img src="{{ public_path('images/wwn-cr.png') }}" alt="Logo My Wowin" style="width: 65px; vertical-align: middle; margin-bottom: 0;">
+            @endif
+            <span style="display: inline-block; width: 1px; height: 34px; background-color: #d1d5db; vertical-align: middle; margin: 0 10px;"></span>
+            <img src="{{ public_path('images/logo_cv_asagi_raih_gemilang.png') }}" alt="CV Asagi Raih Gemilang" style="height: 40px; width: auto; vertical-align: middle; margin-bottom: 0;">
+        </div>
 
         <div class="branch-info">
-            <strong>{{ $branchSetting->nama_pt ?? 'PT. WOWIN PURNOMO PUTERA' }}</strong><br>
-            {{ $branchSetting->alamat ?? 'Alamat tidak tersedia' }}<br>
-            Telp: {{ $branchSetting->no_telp ?? '-' }}
+            <strong style="font-size: 14px; color: #1f2937;">CV ASAGI RAIH GEMILANG</strong><br>
+            <span style="color: #16782d; font-weight: bold; font-size: 11px;">Distributor Resmi Aplikasi My Wowin ({{ $branchSetting->nama_pt ?? 'PT Wowin Purnomo Putera' }})</span><br>
+            {{ $branchSetting->alamat ?? 'Jl. Raya No. KM 07, Duwet, Ngetal, Kec. Pogalan, Kab. Trenggalek, Jawa Timur 66371' }}<br>
+            Telp: {{ $branchSetting->no_telp ?? '0812-1630-1220' }}<br>
+            NPWP: 1000 0000 1207 1847
         </div>
 
         <h3 style="margin: 10px 0 5px 0;">Nota Pesanan #{{ $order->invoice_number }}</h3>
@@ -213,6 +219,12 @@
             <td class="text-right text-green" style="font-size: 20px;">Rp{{ number_format($order->total - $order->total_potongan_retur, 0, ',', '.') }}</td>
         </tr>
     </table>
+</div>
+
+    <div class="footer" style="margin-top: 24px; padding-top: 12px; border-top: 1px solid #eee; font-size: 10px; color: #636e72; line-height: 1.5;">
+        Pembayaran resmi: <strong>Bank BCA 3240831936 a.n. ASAGI RAIH GEMILANG CV</strong><br>
+        Distributor Resmi Aplikasi My Wowin ({{ $branchSetting->nama_pt ?? 'PT Wowin Purnomo Putera' }})
+    </div>
 </div>
 </body>
 </html>

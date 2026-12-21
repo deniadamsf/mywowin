@@ -70,7 +70,7 @@
 
                 <section>
                     <h3>3. Pemesanan & Pembayaran</h3>
-                    <p>Semua pesanan yang telah dikonfirmasi bersifat final. Pembayaran dapat dilakukan melalui metode yang tersedia (Transfer Bank, E-Wallet, dll). Pesanan hanya akan diproses setelah verifikasi pembayaran berhasil.</p>
+                    <p>Semua pesanan yang telah dikonfirmasi bersifat final. Operasional distribusi penjualan, penerbitan nota/resi, dan penerimaan pembayaran transaksi pada ekosistem My Wowin dikelola secara resmi oleh <strong>CV Asagi Raih Gemilang</strong> (NPWP: 1000 0000 1207 1847) selaku Distributor Resmi produk PT Wowin Purnomo Putera. Untuk pembayaran melalui Transfer Bank, transfer hanya ditujukan ke rekening resmi <strong>Bank BCA 3240831936 a.n. ASAGI RAIH GEMILANG CV</strong>. Pesanan hanya akan diproses setelah verifikasi pembayaran berhasil.</p>
                 </section>
 
                 <section>
