@@ -62,15 +62,37 @@ class SuperProductController extends Controller
     return view('superadmin.products.create', compact('product'));
 }
 
+    private function normalizeNumericPrice($value): ?float
+    {
+        if ($value === null) {
+            return null;
+        }
+        $clean = trim((string) $value);
+        if ($clean === '') {
+            return null;
+        }
+        $clean = preg_replace('/[^\d.,]/', '', $clean);
+        if (preg_match('/^\d{1,3}(\.\d{3})+(,\d+)?$/', $clean)) {
+            $clean = str_replace('.', '', $clean);
+            $clean = str_replace(',', '.', $clean);
+        } elseif (preg_match('/^\d+,\d+$/', $clean)) {
+            $clean = str_replace(',', '.', $clean);
+        }
+        return is_numeric($clean) ? (float) $clean : null;
+    }
+
     // Menyimpan produk beserta gambarnya
     public function store(Request $request)
     {
+        if ($request->has('harga')) {
+            $request->merge(['harga' => $this->normalizeNumericPrice($request->input('harga'))]);
+        }
         $request->validate([
             'nama_produk' => 'nullable|string|max:255',
             'isi_ml' => 'nullable|integer',
             'satuan_isi' => 'nullable|string|max:10',
             'berat' => 'nullable|numeric|min:0',
-            'harga' => 'nullable|integer',
+            'harga' => 'nullable|numeric|min:0',
             'no_bpom' => 'nullable|string|max:255',
             'no_halal' => 'nullable|string|max:255',
             'isi_karton' => 'nullable|integer',
@@ -125,18 +147,28 @@ class SuperProductController extends Controller
     
 
     // Update data produk
+    $normalizedHarga = $this->normalizeNumericPrice($request->input('harga'));
     $product->update([
         'nama_produk' => $request->nama_produk,
         'isi_ml' => $request->isi_ml,
         'satuan_isi' => $request->input('satuan_isi', 'ml'),
         'berat' => $request->berat,
-        'harga' => $request->harga,
+        'harga' => $normalizedHarga ?? $product->harga,
         'isi_karton' => $request->isi_karton,
         'no_bpom' => $request->no_bpom,
         'no_halal' => $request->no_halal,
         'rekom_guna' => $request->rekom_guna,
         'category_id' => $request->category_id,
     ]);
+
+    // Sinkronkan harga keranjang aktif agar tidak tertinggal harga lama
+    $product->refresh();
+    \App\Models\Cart::where('product_id', $product->id_product)
+        ->where('unit', 'karton')
+        ->update(['price' => $product->harga]);
+    \App\Models\Cart::where('product_id', $product->id_product)
+        ->where('unit', 'pcs')
+        ->update(['price' => $product->harga_pcs]);
 
     // 🔁 Ganti gambar lama (jika ada input file untuk id gambar tersebut)
     if ($request->has('replace_image') || $request->hasFile('replace_image')) {

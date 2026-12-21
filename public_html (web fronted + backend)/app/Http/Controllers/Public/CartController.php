@@ -16,6 +16,14 @@ class CartController extends Controller
     ->with(['product.bundlings', 'product.images', 'product.category', 'bundling'])
     ->get();
 
+    // Sinkronkan harga keranjang agar selalu mengikuti harga live di Admin Panel
+    foreach ($carts as $cart) {
+        $livePrice = $cart->current_unit_price;
+        if (($cart->product || $cart->bundling) && abs((float) $cart->price - $livePrice) > 0.001) {
+            $cart->update(['price' => $livePrice]);
+            $cart->price = $livePrice;
+        }
+    }
 
     return view('public.carts.index', compact('carts'));
 }
@@ -48,8 +56,9 @@ public function store(Request $request)
                         ->first();
 
         if ($cart) {
-            // 4. Jika sudah ada (misal, 2 Pcs lalu tambah 3 Pcs lagi), update quantity
+            // 4. Jika sudah ada (misal, 2 Pcs lalu tambah 3 Pcs lagi), update quantity & sinkronkan harga live
             $cart->increment('quantity', $quantity);
+            $cart->update(['price' => $price]);
         } else {
             // 5. Jika belum ada, buat item keranjang baru
             Cart::create([
@@ -77,31 +86,26 @@ public function update(Request $request, $id)
         ]);
 
         // 1. Cari keranjang, pastikan milik user yang login
-        $cart = Cart::where('id', $id)->where('user_id', Auth::id())->firstOrFail();
-        
-        // 2. Update quantity
-        $cart->update(['quantity' => $request->quantity]);
+        $cart = Cart::with(['product', 'bundling'])->where('id', $id)->where('user_id', Auth::id())->firstOrFail();
 
-        // 3. Hitung harga item BARU (PAKAI HARGA TERSIMPAN)
-        // Cek jika ini bundling
-        if ($cart->bundling_id) {
-            $price = $cart->bundling->price; // Ambil harga bundling
-        } else {
-            $price = $cart->price; // <-- AMBIL HARGA DARI 'price' DI TABEL CARTS
-        }
+        // 2. Hitung harga live dari master produk / bundling & update quantity + price
+        $price = $cart->current_unit_price;
+        $cart->update([
+            'quantity' => $request->quantity,
+            'price' => $price,
+        ]);
         $total = $price * $cart->quantity;
 
-        // 4. Hitung subtotal seluruh keranjang user (LOGIKA BARU)
-        $carts = Cart::where('user_id', Auth::id())->get();
-        
+        // 4. Hitung subtotal seluruh keranjang user menggunakan harga live
+        $carts = Cart::with(['product', 'bundling'])->where('user_id', Auth::id())->get();
+
         $subtotal = $carts->sum(function($c) {
-            if ($c->bundling_id) {
-                // Jika bundling, pakai harga bundling
-                return ($c->bundling->price ?? 0) * $c->quantity;
-            } else {
-                // Jika produk biasa, PAKAI HARGA TERSIMPAN DI 'price'
-                return $c->price * $c->quantity; 
+            $livePrice = $c->current_unit_price;
+            if (($c->product || $c->bundling) && abs((float) $c->price - $livePrice) > 0.001) {
+                $c->update(['price' => $livePrice]);
+                $c->price = $livePrice;
             }
+            return $livePrice * $c->quantity;
         });
 
         // 5. Kembalikan response JSON (ini sudah benar)

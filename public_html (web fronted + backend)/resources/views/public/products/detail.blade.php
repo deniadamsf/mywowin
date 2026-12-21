@@ -64,6 +64,8 @@
     $hargaKarton = (float) ($product->harga ?? 0);
     $isiKarton = max((int) ($product->isi_karton ?? 1), 1);
     $hargaPcs = $isiKarton > 0 ? ($hargaKarton / $isiKarton) : $hargaKarton;
+    $requestedUnit = strtolower((string) request()->query('unit', ''));
+    $selectedUnit = in_array($requestedUnit, ['pcs', 'karton'], true) ? $requestedUnit : 'karton';
     $priceValidUntil = now()->addYear()->endOfYear()->format('Y-m-d');
     $availability = !empty($product->is_archived)
         ? 'https://schema.org/Discontinued'
@@ -106,42 +108,51 @@
         'returnFees' => 'https://schema.org/FreeReturn',
     ];
 
-    $offersList = [
-        [
-            '@type' => 'Offer',
-            'name' => $product->nama_produk . ' (Satuan / Pcs)',
-            'sku' => 'WOWIN-PROD-' . $product->id_product . '-PCS',
-            'url' => $productUrl,
-            'priceCurrency' => 'IDR',
-            'price' => (int) round($hargaPcs),
-            'priceValidUntil' => $priceValidUntil,
-            'itemCondition' => 'https://schema.org/NewCondition',
-            'availability' => $availability,
-            'seller' => [
-                '@id' => url('/') . '/#organization',
-            ],
-            'shippingDetails' => $shippingDetails,
-            'hasMerchantReturnPolicy' => $returnPolicy,
+    $pcsOffer = [
+        '@type' => 'Offer',
+        'name' => $product->nama_produk . ' (Satuan / Pcs)',
+        'sku' => 'WOWIN-PROD-' . $product->id_product . '-PCS',
+        'url' => $requestedUnit === 'pcs' ? ($productUrl . '?unit=pcs') : $productUrl,
+        'priceCurrency' => 'IDR',
+        'price' => (int) round($hargaPcs),
+        'priceValidUntil' => $priceValidUntil,
+        'itemCondition' => 'https://schema.org/NewCondition',
+        'availability' => $availability,
+        'seller' => [
+            '@id' => url('/') . '/#organization',
         ],
+        'shippingDetails' => $shippingDetails,
+        'hasMerchantReturnPolicy' => $returnPolicy,
     ];
 
+    $kartonOffer = [
+        '@type' => 'Offer',
+        'name' => $product->nama_produk . ($isiKarton > 1 ? ' (1 Karton isi ' . $isiKarton . ' Pcs)' : ' (Satuan / Karton)'),
+        'sku' => 'WOWIN-PROD-' . $product->id_product . '-KARTON',
+        'url' => $requestedUnit === 'karton' ? ($productUrl . '?unit=karton') : $productUrl,
+        'priceCurrency' => 'IDR',
+        'price' => (int) round($hargaKarton),
+        'priceValidUntil' => $priceValidUntil,
+        'itemCondition' => 'https://schema.org/NewCondition',
+        'availability' => $availability,
+        'seller' => [
+            '@id' => url('/') . '/#organization',
+        ],
+        'shippingDetails' => $shippingDetails,
+        'hasMerchantReturnPolicy' => $returnPolicy,
+    ];
+
+    $offersList = [$pcsOffer];
     if ($isiKarton > 1 && (int) round($hargaPcs) !== (int) round($hargaKarton)) {
-        $offersList[] = [
-            '@type' => 'Offer',
-            'name' => $product->nama_produk . ' (1 Karton isi ' . $isiKarton . ' Pcs)',
-            'sku' => 'WOWIN-PROD-' . $product->id_product . '-KARTON',
-            'url' => $productUrl,
-            'priceCurrency' => 'IDR',
-            'price' => (int) round($hargaKarton),
-            'priceValidUntil' => $priceValidUntil,
-            'itemCondition' => 'https://schema.org/NewCondition',
-            'availability' => $availability,
-            'seller' => [
-                '@id' => url('/') . '/#organization',
-            ],
-            'shippingDetails' => $shippingDetails,
-            'hasMerchantReturnPolicy' => $returnPolicy,
-        ];
+        $offersList[] = $kartonOffer;
+    }
+
+    if ($requestedUnit === 'pcs') {
+        $schemaOffers = $pcsOffer;
+    } elseif ($requestedUnit === 'karton') {
+        $schemaOffers = $kartonOffer;
+    } else {
+        $schemaOffers = count($offersList) === 1 ? $offersList[0] : $offersList;
     }
 
     // BreadcrumbList items
@@ -197,7 +208,7 @@
         'manufacturer' => [
             '@id' => url('/') . '/#organization',
         ],
-        'offers' => count($offersList) === 1 ? $offersList[0] : $offersList,
+        'offers' => $schemaOffers,
     ];
 
     if ($product->category) {
@@ -369,28 +380,29 @@
     $isi_karton = $product->isi_karton ?? 1; // Default ke 1 untuk menghindari error
     $harga_pcs = ($isi_karton > 0) ? ($harga_karton / $isi_karton) : $harga_karton; 
 @endphp
-<div class="bg-white shadow-lg rounded-lg p-6 max-w-[1250px] mx-auto grid grid-cols-1 md:grid-cols-3 gap-6 items-start" 
-     x-data="{ 
-        unit: 'karton', 
-        harga_karton: {{ $harga_karton }}, 
-        harga_pcs: {{ $harga_pcs }},
+<script>
+function wowinProductDetail() {
+    return {
+        unit: @json($selectedUnit),
+        harga_karton: {{ (float) $harga_karton }},
+        harga_pcs: {{ (float) $harga_pcs }},
 
-        // FUNGSI BARU UNTUK TAMBAH KE KERANJANG
+        // FUNGSI UNTUK TAMBAH KE KERANJANG
         addToCart() {
             const quantityInput = document.getElementById('quantityInput');
             const quantity = parseInt(quantityInput.value) || 1;
             const productId = {{ $product->id_product }};
-            
+
             // Ambil elemen modal
             const cartModal = document.getElementById('cartModal');
             const progress = document.getElementById('progress');
 
             // 1. Kirim data ke server (termasuk 'unit')
-            fetch('{{ route('carts.store') }}', {
+            fetch(@json(route('carts.store')), {
                 method: 'POST',
                 headers: {
                     'Content-Type': 'application/json',
-                    'X-CSRF-TOKEN': '{{ csrf_token() }}'
+                    'X-CSRF-TOKEN': @json(csrf_token())
                 },
                 body: JSON.stringify({
                     product_id: productId,
@@ -401,22 +413,33 @@
             .then(response => response.json())
             .then(data => {
                 if (data.success) {
+                    if (typeof window.wowinTrackAddToCart === 'function') {
+                        window.wowinTrackAddToCart({
+                            id: 'WOWIN-PROD-' + productId + '-' + this.unit.toUpperCase(),
+                            name: @json($product->nama_produk),
+                            brand: @json($detectedBrand),
+                            category: @json($product->category->name ?? 'Produk Wowin'),
+                            unit: this.unit,
+                            price: Math.round(this.unit === 'pcs' ? this.harga_pcs : this.harga_karton),
+                            quantity: quantity
+                        });
+                    }
                     // 2. JIKA SUKSES, tampilkan modal & mainkan suara
                     const audio = new Audio('data:audio/mp3;base64,SUQzBAAAAAABEVRYWFgAAAAtAAADY29tbWVudABCaWdTb3VuZEJhbmsuY29tIC8gTGFyZ2Vzb3VuZEJhbmsuY29tAAAA//uQZAAAAAAAAAAAAAAAAAAAAAAAWGluZwAAAA8AAAACAAACcQCAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICA//////////////////////////////////////////////////////////////////8AAAAeTEFNRTMuMTAwA8MAAAAAAAAAABQgJAUHQQAB9AAAbXFzzAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA//sQZAAP8AAAaQAAAAgAAA0gAAABAAABpAAAACAAADSAAAAETEFNRTMuMTAwVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVU=');
                     audio.play();
-                    
+
                     cartModal.style.display = 'flex';
                     progress.style.width = '0%';
-                    
+
                     void progress.offsetWidth; // Trigger reflow
                     progress.style.animation = 'none';
                     setTimeout(() => {
                         progress.style.animation = 'progressAnimation 3s linear forwards';
                     }, 10);
-                    
+
                     // 3. Redirect setelah 3 detik
                     setTimeout(function () {
-                        window.location.href = '{{ route('carts.index') }}';
+                        window.location.href = @json(route('carts.index'));
                     }, 3000);
 
                 } else {
@@ -430,9 +453,13 @@
                 alert('Terjadi kesalahan. Silakan coba lagi.');
             });
         }
-     }">
+    };
+}
+</script>
+<div class="bg-white shadow-lg rounded-lg p-6 max-w-[1250px] mx-auto grid grid-cols-1 md:grid-cols-3 gap-6 items-start"
+     x-data="wowinProductDetail()">
 
-    <div x-data="{ activeImage: '{{ $product->images->first()->image_url ?? '' }}' }">
+    <div x-data="{ activeImage: '{{ e(addslashes($product->images->first()->image_url ?? '')) }}' }">
         <!-- Gambar Utama -->
         @if ($product->images->isNotEmpty()) 
             <img :src="'{{ asset('storage/') }}' + '/' + activeImage" 
@@ -541,16 +568,16 @@
     </div>
 
     <div>
-        <div x-show="unit === 'karton'" class="flex items-end space-x-2" x-transition>
+        <div x-show="unit === 'karton'" style="{{ $selectedUnit === 'karton' ? '' : 'display: none;' }}" class="flex items-end space-x-2" x-transition>
             <p class="text-red-600 text-2xl font-bold">
-                Rp <span x-text="Math.round(harga_karton).toLocaleString('id-ID')"></span>
+                Rp <span x-text="Math.round(harga_karton).toLocaleString('id-ID')">{{ number_format((int) round($harga_karton), 0, ',', '.') }}</span>
             </p>
             <span class="text-sm text-gray-700 font-normal pb-1">/ karton</span>
         </div>
 
-        <div x-show="unit === 'pcs'" class="flex items-end space-x-2" x-transition>
+        <div x-show="unit === 'pcs'" style="{{ $selectedUnit === 'pcs' ? '' : 'display: none;' }}" class="flex items-end space-x-2" x-transition>
             <p class="text-red-600 text-2xl font-bold">
-                Rp <span x-text="Math.round(harga_pcs).toLocaleString('id-ID')"></span>
+                Rp <span x-text="Math.round(harga_pcs).toLocaleString('id-ID')">{{ number_format((int) round($harga_pcs), 0, ',', '.') }}</span>
             </p>
             <span class="text-sm text-gray-700 font-normal pb-1">/ pcs</span>
         </div>
@@ -651,6 +678,23 @@
     <button @click="addToCart()" class="bg-red-600 font-semibold text-white px-4 py-2 rounded-md text-base w-full max-w-[400px] shadow-md hover:bg-red-700 transition">
         + Keranjang
     </button>
+
+    <!-- Tombol Pesan / Tanya Grosir via WhatsApp (Ramah B2B & Guest Google Ads) -->
+    @php
+        $waOrderMsg = 'Halo Admin My Wowin, saya tertarik dengan produk ' . $product->nama_produk
+            . ' (' . ($selectedUnit === 'pcs' ? 'Satuan / Pcs' : 'Grosir Karton') . '). '
+            . 'Mohon info stok, harga, dan ongkir ke alamat saya.';
+        $waProductUrl = 'https://wa.me/62812106600?text=' . rawurlencode($waOrderMsg);
+    @endphp
+    <a href="{{ $waProductUrl }}"
+       target="_blank"
+       rel="noopener noreferrer"
+       data-wa-source="product_detail"
+       data-wa-product="{{ $product->nama_produk }}"
+       class="mt-2.5 inline-flex items-center justify-center gap-2 bg-[#16782d] hover:bg-[#106123] font-semibold text-white px-4 py-2.5 rounded-md text-sm w-full max-w-[400px] shadow-md transition">
+        <i class="fab fa-whatsapp text-base"></i>
+        <span>Pesan / Tanya Grosir via WhatsApp</span>
+    </a>
 
 
  <hr class="border-t border-gray-300 my-4">
@@ -1165,4 +1209,21 @@
     });
 </script> --}}
 
+@endsection
+
+@section('scripts')
+<script>
+document.addEventListener('DOMContentLoaded', function () {
+    if (typeof window.wowinTrackViewItem === 'function') {
+        window.wowinTrackViewItem({
+            id: 'WOWIN-PROD-{{ $product->id_product }}-{{ strtoupper($selectedUnit) }}',
+            name: @json($product->nama_produk),
+            brand: @json($detectedBrand),
+            category: @json($product->category->name ?? 'Produk Wowin'),
+            unit: @json($selectedUnit),
+            price: {{ (int) round($selectedUnit === 'pcs' ? $hargaPcs : $hargaKarton) }}
+        });
+    }
+});
+</script>
 @endsection

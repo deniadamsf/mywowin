@@ -90,7 +90,9 @@
         $price = $cart->bundling->price ?? 0;
         $itemName = $cart->bundling->nama_bundling;
     } elseif ($cart->product) {
-        $price = $cart->price ?? 0; // <-- DIPERBAIKI: Mengambil dari cart->price
+        $price = strtolower((string) ($cart->unit ?? 'karton')) === 'karton'
+            ? ($cart->product->harga ?? 0)
+            : ($cart->product->harga_pcs ?? 0);
         $itemName = $cart->product->nama_produk;
     } else {
         $price = 0;
@@ -325,6 +327,36 @@
 
                 <script>
                 document.addEventListener("DOMContentLoaded", function() {
+                    @php
+                        $checkoutItemsPayload = $cartItems->map(function ($cart) {
+                            $isBundling = $cart->bundling !== null;
+                            $itemId = $isBundling
+                                ? 'WOWIN-BUNDLE-' . ($cart->bundling->id_bundling ?? '0')
+                                : ('WOWIN-PROD-' . ($cart->product->id_product ?? '0') . '-' . strtoupper((string) ($cart->unit ?? 'karton')));
+                            $itemName = $isBundling
+                                ? ('Bundling: ' . ($cart->bundling->nama_bundling ?? 'Paket'))
+                                : ($cart->product->nama_produk ?? 'Produk Wowin');
+                            $itemPrice = $isBundling
+                                ? (int) round((float) ($cart->bundling->price ?? 0))
+                                : (int) round((float) ($cart->product
+                                    ? (strtolower((string) ($cart->unit ?? 'karton')) === 'karton' ? $cart->product->harga : $cart->product->harga_pcs)
+                                    : ($cart->price ?? 0)));
+                            return [
+                                'item_id' => $itemId,
+                                'item_name' => $itemName,
+                                'item_variant' => $isBundling ? 'bundling' : strtolower((string) ($cart->unit ?? 'karton')),
+                                'price' => $itemPrice,
+                                'quantity' => (int) ($cart->quantity ?? 1),
+                            ];
+                        })->values()->all();
+                    @endphp
+                    if (typeof window.wowinTrackBeginCheckout === 'function') {
+                        window.wowinTrackBeginCheckout({
+                            value: {{ (int) round($initialTotal) }},
+                            items: @json($checkoutItemsPayload)
+                        });
+                    }
+
                     const form = document.getElementById("orderForm");
                     const errorAlert = document.getElementById("errorAlert");
                     const radios = document.querySelectorAll('input[name="metode_pembayaran"]');

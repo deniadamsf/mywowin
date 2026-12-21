@@ -67,12 +67,14 @@
 
             // --- LOGIKA HARGA BARU ---
             if ($isBundling) {
-                $price = $cart->bundling->price;
+                $price = $cart->bundling->price ?? 0;
                 $itemName = $cart->bundling->nama_bundling;
             } else {
-                // Ambil harga & nama dari data yang tersimpan di keranjang
-                $price = $cart->price; // <-- Mengambil harga dari cart->price
-                $itemName = $cart->product->nama_produk;
+                // Ambil harga live dari master produk agar selalu sinkron dengan Admin Panel
+                $price = $cart->product
+                    ? (strtolower((string) ($cart->unit ?? 'karton')) === 'karton' ? $cart->product->harga : $cart->product->harga_pcs)
+                    : ($cart->price ?? 0);
+                $itemName = $cart->product->nama_produk ?? 'Produk tidak ditemukan';
             }
             // --- AKHIR LOGIKA HARGA BARU ---
 
@@ -148,12 +150,14 @@
         
         // GUNAKAN LOGIKA YANG SAMA DENGAN DESKTOP
         if ($isBundling) {
-            $price = $cart->bundling->price;
+            $price = $cart->bundling->price ?? 0;
             $itemName = $cart->bundling->nama_bundling;
         } else {
-            // Mengambil harga yang sudah dikalkulasi saat simpan ke keranjang (bisa harga pcs/karton)
-            $price = $cart->price; 
-            $itemName = $cart->product->nama_produk;
+            // Ambil harga live dari master produk agar selalu sinkron dengan Admin Panel
+            $price = $cart->product
+                ? (strtolower((string) ($cart->unit ?? 'karton')) === 'karton' ? $cart->product->harga : $cart->product->harga_pcs)
+                : ($cart->price ?? 0);
+            $itemName = $cart->product->nama_produk ?? 'Produk tidak ditemukan';
         }
 
         $total = $price * $cart->quantity;

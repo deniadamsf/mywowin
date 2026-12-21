@@ -84,22 +84,23 @@ class OrderController extends Controller
             // Hapus dari session supaya nggak muncul terus-terusan
             session()->forget('quick_order');
         } else {
-            // 2. Normal: Ambil data dari keranjang user
+            // 2. Normal: Ambil data dari keranjang user & sinkronkan ke harga live master produk
             $cartItems = Cart::with(['product', 'bundling.products']) // pastikan relasi products ada di bundling
                 ->where('user_id', $user->id)
                 ->get()
                 ->filter(fn($item) => $item->product !== null || $item->bundling !== null);
 
+            foreach ($cartItems as $item) {
+                $livePrice = $item->current_unit_price;
+                if (abs((float) $item->price - $livePrice) > 0.001) {
+                    $item->update(['price' => $livePrice]);
+                    $item->price = $livePrice;
+                }
+            }
 
-    
             $subtotal = $cartItems->sum(function ($item) {
-    if ($item->bundling !== null) {
-        return ($item->bundling->price ?? 0) * $item->quantity;
-    } elseif ($item->product !== null) {
-        return $item->price * $item->quantity;
-    }
-    return 0;
-});
+                return $item->current_unit_price * $item->quantity;
+            });
 
 
 }
@@ -220,16 +221,18 @@ class OrderController extends Controller
                 if ($item->bundling && $item->bundling->is_archived) {
                     return redirect()->back()->with('error', "Promo bundling '{$item->bundling->nama_bundling}' sudah diarsipkan dan tidak tersedia. Silakan hapus dari keranjang terlebih dahulu.");
                 }
+                if ($item->product || $item->bundling) {
+                    $livePrice = $item->current_unit_price;
+                    if (abs((float) $item->price - $livePrice) > 0.001) {
+                        $item->update(['price' => $livePrice]);
+                        $item->price = $livePrice;
+                    }
+                }
             }
-    
-          $subtotal = $cartItems->sum(function ($item) {
-    if ($item->bundling !== null) {
-        return ($item->bundling->price ?? 0) * $item->quantity;
-    } elseif ($item->product !== null) {
-       return $item->price * $item->quantity;
-    }
-    return 0;
-});
+
+            $subtotal = $cartItems->sum(function ($item) {
+                return $item->current_unit_price * $item->quantity;
+            });
 
         }
     
@@ -310,6 +313,9 @@ class OrderController extends Controller
                     ]);
                 } elseif ($cart->product) {
                     $product = $cart->product;
+                    $livePrice = strtolower((string) ($cart->unit ?? 'karton')) === 'karton'
+                        ? $product->harga
+                        : $product->harga_pcs;
 
                     OrderItem::create([
                         'order_id'     => $order->id,
@@ -317,7 +323,7 @@ class OrderController extends Controller
                         'bundling_id'  => null,
                         'product_name' => $product->nama_produk . ' (' . Str::ucfirst($cart->unit ?? 'karton') . ')',
                         'quantity'     => $cart->quantity,
-                        'price'        => $cart->price,
+                        'price'        => $livePrice,
                     ]);
                 }
             }

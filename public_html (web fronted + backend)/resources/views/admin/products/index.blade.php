@@ -270,7 +270,8 @@
                                 </span>
                             </td>
                             <td class="px-6 py-4">
-                                <span class="font-medium">Rp {{ number_format($product->harga, 0, ',', '.') }}</span>
+                                <div class="font-medium text-gray-900">Rp {{ number_format($product->harga, 0, ',', '.') }} <span class="text-[10px] text-gray-500 font-normal">/ karton</span></div>
+                                <div class="text-[11px] text-emerald-700 font-semibold">Rp {{ number_format($product->harga_pcs, 0, ',', '.') }} / pcs <span class="text-gray-400 font-normal">({{ $product->isi_karton ?? 1 }} pcs)</span></div>
                             </td>
                             <td class="px-6 py-4">
                                 <div class="flex items-center justify-center gap-1.5 whitespace-nowrap">
@@ -443,8 +444,8 @@
 
                         <!-- Harga -->
                         <div class="space-y-2">
-                            <label class="block text-sm font-medium text-gray-700">Harga</label>
-                            <input type="text" name="harga" value="{{ $product->harga }}"
+                            <label class="block text-sm font-medium text-gray-700">Harga (per Karton)</label>
+                            <input type="text" name="harga" value="{{ fmod((float) $product->harga, 1.0) == 0.0 ? (int) $product->harga : $product->harga }}"
                                 class="w-full border border-gray-300 rounded-lg px-3 py-2 focus:ring focus:ring-[#16782d] focus:border-[#16782d]">
                         </div>
 

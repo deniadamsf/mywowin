@@ -17,9 +17,14 @@ class CartController extends Controller
             ->with(['product.images', 'bundling.products']) // Eager load produk bundling agar berat dapat dihitung akurat
             ->get();
 
-        // Hitung Subtotal Keseluruhan
+        // Sinkronkan harga keranjang & hitung subtotal dari harga live
         $subtotal = $carts->sum(function($c) {
-            return $c->price * $c->quantity; 
+            $livePrice = $c->current_unit_price;
+            if (($c->product || $c->bundling) && abs((float) $c->price - $livePrice) > 0.001) {
+                $c->update(['price' => $livePrice]);
+                $c->price = $livePrice;
+            }
+            return $livePrice * $c->quantity;
         });
 
         return response()->json([
@@ -55,6 +60,7 @@ class CartController extends Controller
 
         if ($cart) {
             $cart->increment('quantity', $quantity);
+            $cart->update(['price' => $price]);
         } else {
             Cart::create([
                 'user_id' => $userId,
@@ -103,6 +109,7 @@ class CartController extends Controller
 
         if ($cart) {
             $cart->increment('quantity', $quantity);
+            $cart->update(['price' => $price]);
         } else {
             Cart::create([
                 'user_id' => $userId,
@@ -149,7 +156,12 @@ class CartController extends Controller
             ->get();
 
         $subtotal = $carts->sum(function($c) {
-            return $c->price * $c->quantity;
+            $livePrice = $c->current_unit_price;
+            if (($c->product || $c->bundling) && abs((float) $c->price - $livePrice) > 0.001) {
+                $c->update(['price' => $livePrice]);
+                $c->price = $livePrice;
+            }
+            return $livePrice * $c->quantity;
         });
 
         return response()->json([
@@ -180,7 +192,12 @@ class CartController extends Controller
             ->get();
 
         $subtotal = $carts->sum(function($c) {
-            return $c->price * $c->quantity;
+            $livePrice = $c->current_unit_price;
+            if (($c->product || $c->bundling) && abs((float) $c->price - $livePrice) > 0.001) {
+                $c->update(['price' => $livePrice]);
+                $c->price = $livePrice;
+            }
+            return $livePrice * $c->quantity;
         });
 
         return response()->json([

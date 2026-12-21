@@ -64,14 +64,19 @@ class OrderController extends Controller
             }
         }
     
-        // Hitung Subtotal Awal
-        $subtotal = $cartItems->sum(function ($item) {
-            if ($item->bundling !== null) {
-                return ($item->bundling->price ?? 0) * $item->quantity;
-            } elseif ($item->product !== null) {
-               return $item->price * $item->quantity;
+        // Sinkronkan harga keranjang & hitung Subtotal Awal dari harga live
+        foreach ($cartItems as $item) {
+            if ($item->product || $item->bundling) {
+                $livePrice = $item->current_unit_price;
+                if (abs((float) $item->price - $livePrice) > 0.001) {
+                    $item->update(['price' => $livePrice]);
+                    $item->price = $livePrice;
+                }
             }
-            return 0;
+        }
+
+        $subtotal = $cartItems->sum(function ($item) {
+            return $item->current_unit_price * $item->quantity;
         });
 
         // Hitung Diskon Membership
@@ -147,12 +152,15 @@ class OrderController extends Controller
                         'price'        => $cart->bundling->price ?? 0,
                     ]);
                 } elseif ($cart->product) {
+                    $livePrice = strtolower((string) ($cart->unit ?? 'karton')) === 'karton'
+                        ? $cart->product->harga
+                        : $cart->product->harga_pcs;
                     OrderItem::create([
                         'order_id'     => $order->id,
                         'product_id'   => $cart->product->id_product,
                         'product_name' => $cart->product->nama_produk . ' (' . Str::ucfirst($cart->unit) . ')',
                         'quantity'     => $cart->quantity,
-                        'price'        => $cart->price,
+                        'price'        => $livePrice,
                     ]);
                 }
             }

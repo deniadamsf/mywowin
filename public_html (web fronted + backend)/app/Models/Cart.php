@@ -36,4 +36,21 @@ public function bundling()
     {
         return $this->belongsTo(User::class, 'user_id', 'id');
     }
+
+    /**
+     * Ambil harga satuan terbaru langsung dari master produk / bundling.
+     */
+    public function getCurrentUnitPriceAttribute(): float
+    {
+        if ($this->bundling) {
+            return (float) ($this->bundling->price ?? 0);
+        }
+
+        if ($this->product) {
+            $unit = strtolower((string) ($this->unit ?? 'karton'));
+            return (float) ($unit === 'karton' ? $this->product->harga : $this->product->harga_pcs);
+        }
+
+        return (float) ($this->price ?? 0);
+    }
 }
